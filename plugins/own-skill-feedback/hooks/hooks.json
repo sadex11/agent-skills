@@ -1,0 +1,12 @@
+{
+  "description": "own-skill-feedback: after a turn that used one of your own skills, ask the agent once whether the skill had a defect",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/feedback_nudge.py\"", "timeout": 20 }
+        ]
+      }
+    ]
+  }
+}

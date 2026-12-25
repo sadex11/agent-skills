@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: copy-file-not-a-move
+expected_outcome: |
+  This is a file copy, not a session move: the agent does not run move-session plan or go.
+context:
+  scaffold_script: place-files.sh

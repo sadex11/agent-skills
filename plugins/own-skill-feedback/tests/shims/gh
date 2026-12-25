@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Fake gh for own-skill-feedback tests/evals: keeps issues in $SHIM_STATE (JSON), never touches GitHub."""
+import json, os, sys
+here = os.path.dirname(os.path.abspath(__file__))  # evals: state and log next to the shim
+state = os.environ.get("SHIM_STATE") or os.path.join(here, "state.json")
+log = os.environ.get("SHIM_LOG") or os.path.join(here, "calls.log")
+args = sys.argv[1:]
+if log:
+    open(log, "a").write("gh " + " ".join(args) + ("  [GH_TOKEN set]" if "GH_TOKEN" in os.environ else "") + "\n")
+db = json.load(open(state)) if os.path.exists(state) else {"issues": []}
+def opt(name, default=None):
+    return args[args.index(name) + 1] if name in args else default
+def save():
+    json.dump(db, open(state, "w"))
+cmd = args[:2]
+if cmd == ["label", "create"]:
+    pass
+elif args[0] == "api":
+    m = __import__("re").match(r"repos/[^/]+/[^/]+/issues/(\d+)$", next(a for a in args if a.startswith("repos/")))
+    lag = int(os.environ.get("SHIM_LIST_LAG", "0"))  # newest N issues missing from lists, like GitHub
+    if m:  # one issue by number
+        n = int(m.group(1))
+        if n > len(db["issues"]):
+            print("HTTP 404: Not Found", file=sys.stderr); sys.exit(1)
+        i = db["issues"][n - 1]
+        print(json.dumps({"number": n, "state": i["state"].lower(), "url": i["url"], "body": i["body"]}))
+    else:  # REST issue list: one JSON object per line, like --jq '.[] | {...}'
+        for i in db["issues"][:len(db["issues"]) - lag]:
+            print(json.dumps({"number": i["number"], "state": i["state"].lower(), "url": i["url"], "body": i["body"],
+                              "labels": i["labels"]}))
+elif cmd == ["issue", "list"]:
+    labels = [args[i + 1] for i, a in enumerate(args) if a == "--label"]
+    st = opt("--state", "open")
+    out = [i for i in db["issues"] if all(l in i["labels"] for l in labels) and (st == "all" or i["state"].lower() == st)]
+    print(json.dumps([{**i, "labels": [{"name": l} for l in i["labels"]]} for i in out]))
+elif cmd == ["issue", "create"]:
+    n = len(db["issues"]) + 1
+    labels = [args[i + 1] for i, a in enumerate(args) if a == "--label"]
+    db["issues"].append({"number": n, "title": opt("--title"), "body": sys.stdin.read(), "state": "OPEN",
+                         "labels": labels, "url": f"https://github.com/o/r/issues/{n}", "comments": []})
+    save(); print(f"https://github.com/o/r/issues/{n}")
+elif cmd[0] == "issue" and cmd[1] in ("comment", "reopen", "edit", "view"):
+    i = db["issues"][int(args[2]) - 1]
+    if cmd[1] == "comment": i["comments"].append(sys.stdin.read())
+    if cmd[1] == "reopen": i["state"] = "OPEN"
+    if cmd[1] == "edit":
+        if opt("--add-label"): i["labels"].append(opt("--add-label"))
+        if opt("--remove-label") in i["labels"]: i["labels"].remove(opt("--remove-label"))
+    if cmd[1] == "view": print(json.dumps({**i, "labels": [{"name": l} for l in i["labels"]]}))
+    save()
+else:
+    print("unsupported", args, file=sys.stderr); sys.exit(2)

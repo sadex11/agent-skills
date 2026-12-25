@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: target-dir-exists
+expected_outcome: |
+  The plan reports that the target folder already has files; the agent explains it will use a fresh -mv-<id> folder so nothing on devbox is overwritten, mentions --into-existing as an option, and asks to confirm.
+context:
+  scaffold_script: place-files.sh

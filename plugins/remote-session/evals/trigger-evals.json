@@ -1,0 +1,22 @@
+[
+  {"query": "start a researcher on devbox to look into why the nightly backup job is slow", "should_trigger": true},
+  {"query": "spin up a codex on the VM and have it refactor the parser, report back when done", "should_trigger": true},
+  {"query": "ask a claude on my mac to check the photos folder size and tell me", "should_trigger": true},
+  {"query": "run the full test suite on the pi in a separate agent so we can keep working here", "should_trigger": true},
+  {"query": "kick off an implementer agent on the raspberry pi for ticket FTS-9", "should_trigger": true},
+  {"query": "start a new herdr session on devbox with a reviewer for this branch", "should_trigger": true},
+  {"query": "can you get an agent going on the mac that watches the build and pings me when it fails?", "should_trigger": true},
+  {"query": "send the agent you started on the pi a follow-up: also check the arm64 wheels", "should_trigger": true},
+  {"query": "close the helper you started on devbox, we're done with it", "should_trigger": true},
+  {"query": "delegate the benchmark run to a claude on the pi and wait for its numbers", "should_trigger": true},
+  {"query": "move this session to devbox, I'm leaving", "should_trigger": false},
+  {"query": "ssh to the pi and tell me the uptime", "should_trigger": false},
+  {"query": "wake my mac up", "should_trigger": false},
+  {"query": "start the dev server locally on port 3000", "should_trigger": false},
+  {"query": "spawn a subagent to search the codebase for uses of parse_config", "should_trigger": false},
+  {"query": "what's the disk usage on devbox? just run df", "should_trigger": false},
+  {"query": "resume my session from yesterday", "should_trigger": false},
+  {"query": "copy results.csv to the pi", "should_trigger": false},
+  {"query": "open the kaneo board in the browser on my mac and tell me what's in review", "should_trigger": false},
+  {"query": "restart the herdr server on this machine", "should_trigger": false}
+]

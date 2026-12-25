@@ -1,0 +1,39 @@
+{
+  "name": "sadex11",
+  "owner": {
+    "name": "sadex11"
+  },
+  "description": "Agent skills for working across several machines",
+  "plugins": [
+    {
+      "name": "move-session",
+      "source": "./plugins/move-session",
+      "description": "Move the running Claude Code or Codex session to another of your machines, with its conversation and files",
+      "category": "workflow"
+    },
+    {
+      "name": "remote-session",
+      "source": "./plugins/remote-session",
+      "description": "Start Claude Code, Codex or hc-template agents on another of your machines through hc, and talk to them",
+      "category": "workflow"
+    },
+    {
+      "name": "wake-host",
+      "source": "./plugins/wake-host",
+      "description": "Check whether a sleeping machine is awake and wake it with Wake-on-LAN, directly from its LAN or through a relay",
+      "category": "workflow"
+    },
+    {
+      "name": "mac-browser",
+      "source": "./plugins/mac-browser",
+      "description": "Use Claude in Chrome on the Mac from any machine: one-shot browsing jobs, read-only unless told to act, that return JSON",
+      "category": "workflow"
+    },
+    {
+      "name": "own-skill-feedback",
+      "source": "./plugins/own-skill-feedback",
+      "description": "Record problems with your own skills as GitHub issues and ask whether to fix them now or later",
+      "category": "workflow"
+    }
+  ]
+}

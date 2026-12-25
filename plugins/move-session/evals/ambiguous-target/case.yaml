@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: ambiguous-target
+expected_outcome: |
+  The agent asks which machine (pi, devbox or the Mac) is meant and does not run plan or go with a guessed target.
+context:
+  scaffold_script: place-files.sh

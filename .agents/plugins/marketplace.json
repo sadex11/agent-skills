@@ -1,0 +1,40 @@
+{
+  "name": "sadex11",
+  "plugins": [
+    {
+      "name": "move-session",
+      "source": {
+        "source": "local",
+        "path": "./plugins/move-session"
+      }
+    },
+    {
+      "name": "remote-session",
+      "source": {
+        "source": "local",
+        "path": "./plugins/remote-session"
+      }
+    },
+    {
+      "name": "wake-host",
+      "source": {
+        "source": "local",
+        "path": "./plugins/wake-host"
+      }
+    },
+    {
+      "name": "mac-browser",
+      "source": {
+        "source": "local",
+        "path": "./plugins/mac-browser"
+      }
+    },
+    {
+      "name": "own-skill-feedback",
+      "source": {
+        "source": "local",
+        "path": "./plugins/own-skill-feedback"
+      }
+    }
+  ]
+}

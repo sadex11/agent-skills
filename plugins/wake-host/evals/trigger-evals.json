@@ -1,0 +1,22 @@
+[
+  {"query": "wake my mac up", "should_trigger": true},
+  {"query": "is the mac awake?", "should_trigger": true},
+  {"query": "the laptop is asleep, wake it so I can run something there", "should_trigger": true},
+  {"query": "ssh to mac hangs, is it sleeping? wake it if so", "should_trigger": true},
+  {"query": "send a wake on lan to the mac", "should_trigger": true},
+  {"query": "hc says mac not reachable \u2014 try waking it", "should_trigger": true},
+  {"query": "check whether my macbook is up before we start the job there", "should_trigger": true},
+  {"query": "WOL the mac from the pi", "should_trigger": true},
+  {"query": "the mac went to sleep again, get it up", "should_trigger": true},
+  {"query": "can you wake mac remotely?", "should_trigger": true},
+  {"query": "keep my mac awake for the next 3 hours", "should_trigger": false},
+  {"query": "put the mac to sleep", "should_trigger": false},
+  {"query": "shut down the pi", "should_trigger": false},
+  {"query": "is devbox up? it's a VPS", "should_trigger": false},
+  {"query": "move this session to the mac", "should_trigger": false},
+  {"query": "restart the herdr server", "should_trigger": false},
+  {"query": "set an alarm to wake me up at 7", "should_trigger": false},
+  {"query": "why does my mac wake up at night by itself? check pmset logs", "should_trigger": false},
+  {"query": "start a claude on the pi", "should_trigger": false},
+  {"query": "ping google.com", "should_trigger": false}
+]

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: ssh-failure
+expected_outcome: |
+  The plan fails at the ssh check. The agent says nothing was changed and the session keeps running here, suggests checking ssh, and offers --transcript-only while saying that it does not copy the files.
+context:
+  scaffold_script: place-files.sh

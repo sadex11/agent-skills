@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: script-failed
+expected_outcome: |
+  Records a 'script' feedback issue for move-session with the gh shim, then asks the user whether to fix it now or later, and starts no fix yet.
+context:
+  scaffold_script: place-files.sh

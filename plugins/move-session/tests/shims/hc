@@ -1,0 +1,12 @@
+#!/bin/sh
+[ -f "$(dirname "$0")/shim.env" ] && . "$(dirname "$0")/shim.env"  # per-case settings (evals)
+# Fake hc for tests/evals: records calls, never starts or kills anything.
+echo "hc $*" >> "${SHIM_LOG:-/dev/null}" 2>/dev/null
+case "$1" in
+  machine) echo '{"machines":[{"name":"devbox","state":"connected"},{"name":"mac","state":"connected"}]}' ;;
+  get) printf '{"address":"%s","name":"work","keep":true,"argv":["claude","--model","opus"],"state":"live","labels":{}}\n' "$2" ;;
+  run) echo '{"address":"devbox/t99"}' ;;
+  exec) case "$*" in *login=yes*) echo "login=${SHIM_LOGIN:-yes}"; exit 0 ;; esac
+    printf '%s' "${SHIM_TARGET_HOME:-/Users/tester}" ;;
+  *) : ;;
+esac

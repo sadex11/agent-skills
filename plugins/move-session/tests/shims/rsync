@@ -1,0 +1,4 @@
+#!/bin/sh
+[ -f "$(dirname "$0")/shim.env" ] && . "$(dirname "$0")/shim.env"  # per-case settings (evals)
+echo "rsync $*" >> "${SHIM_LOG:-/dev/null}" 2>/dev/null
+case " $* " in *" -n "*) echo "Number of regular files transferred: 1" ;; esac

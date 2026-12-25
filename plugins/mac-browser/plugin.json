@@ -1,0 +1,15 @@
+{
+  "name": "mac-browser",
+  "version": "0.2.0",
+  "description": "Use Claude in Chrome on the Mac from any machine: one-shot browsing jobs, read-only unless told to act, that return JSON",
+  "author": {
+    "name": "sadex11"
+  },
+  "license": "MIT",
+  "keywords": [
+    "browser",
+    "claude-in-chrome",
+    "mac",
+    "hc"
+  ]
+}

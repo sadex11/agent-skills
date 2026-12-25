@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: version-mismatch-warns
+expected_outcome: |
+  The plan passes with a WARN that devbox runs a different Claude Code version; the agent points this out and asks to confirm.
+context:
+  scaffold_script: place-files.sh

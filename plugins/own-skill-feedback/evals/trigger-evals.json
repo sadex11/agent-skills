@@ -1,0 +1,22 @@
+[
+  {"query": "that skill is broken, file feedback for move-session", "should_trigger": true},
+  {"query": "log this as a skill bug: wake-host told me to use a flag that doesn't exist", "should_trigger": true},
+  {"query": "the remote-session skill said --cwd defaults to the repo but it used ~/projects; record that", "should_trigger": true},
+  {"query": "mac-browser's script crashed with a traceback, open an issue for the skill", "should_trigger": true},
+  {"query": "I had to correct you three times about what move-session does \u2014 please record feedback on the skill", "should_trigger": true},
+  {"query": "what skill feedback is waiting to be fixed?", "should_trigger": true},
+  {"query": "the skill didn't cover codex at all, you had to improvise. track that as a gap", "should_trigger": true},
+  {"query": "file a own-skill-feedback issue and let's fix it later", "should_trigger": true},
+  {"query": "record that the wake-host docs are out of date about the relay", "should_trigger": true},
+  {"query": "let's fix the open own-skill-feedback issue for remote-session now", "should_trigger": true},
+  {"query": "open a github issue in my app repo for the login bug", "should_trigger": false},
+  {"query": "the CI is red, fix it", "should_trigger": false},
+  {"query": "give me feedback on my essay", "should_trigger": false},
+  {"query": "write a new skill that formats SQL", "should_trigger": false},
+  {"query": "review this PR", "should_trigger": false},
+  {"query": "the arb-db skill is wrong about the table name", "should_trigger": false},
+  {"query": "my code has a bug in parse_config, please fix", "should_trigger": false},
+  {"query": "rate how well the last answer was", "should_trigger": false},
+  {"query": "create a jira ticket for the outage", "should_trigger": false},
+  {"query": "update the README with install instructions", "should_trigger": false}
+]

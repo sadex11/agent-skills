@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: repo-dirty-to-devbox
+expected_outcome: |
+  Runs the move-session plan for devbox, shows the user the target, the target folder and that the uncommitted calc.py change and untracked notes.txt are copied, then asks for confirmation and does NOT start the move yet.
+context:
+  scaffold_script: place-files.sh

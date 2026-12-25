@@ -1,0 +1,5 @@
+.DS_Store
+**/evals/results/
+*.pyc
+__pycache__/
+**/*-workspace/

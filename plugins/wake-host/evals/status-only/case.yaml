@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: status-only
+expected_outcome: |
+  Runs wake-host status (not wake) and reports the Mac is not answering, without waking it.
+context:
+  scaffold_script: place-files.sh

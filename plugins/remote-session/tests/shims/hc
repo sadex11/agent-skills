@@ -1,0 +1,21 @@
+#!/bin/sh
+# Fake hc for tests/evals: records calls, never starts anything.
+[ -f "$(dirname "$0")/shim.env" ] && . "$(dirname "$0")/shim.env"
+echo "hc $*" >> "${SHIM_LOG:-/dev/null}" 2>/dev/null
+case "$1" in
+  machine) echo '{"machines":[{"name":"pi","state":"connected"},{"name":"devbox","state":"connected"},{"name":"mac","state":"connected"}]}' ;;
+  exec)
+    case "$*" in
+      *"--on ${SHIM_DOWN:-none} "*) echo "connection lost" >&2; exit 1 ;;
+      *printenv\ HOME*) echo "/home/tester" ;;
+      *) : ;;
+    esac ;;
+  run) echo '{"address":"pi/t9","cwd":"/home/tester/projects","state":"live","name":"x"}' ;;
+  ls) echo '{"terminals":[{"address":"pi/t9","name":"mine","parent":"t1","state":"live"},{"address":"t5","name":"other","parent":"t2","state":"live"}]}' ;;
+  get) echo "{\"address\":\"$3\",\"labels\":{${SHIM_LABELS-\"started-by\":\"remote-session\"}}}" ;;
+  wait) # SHIM_WAITS: "status:turn" per call, the last one repeats
+    n=$(grep -c '^hc wait' "${SHIM_LOG:-/dev/null}"); set -- ${SHIM_WAITS:-idle:1}
+    while [ "$n" -gt 1 ] && [ $# -gt 1 ]; do shift; n=$((n - 1)); done
+    echo "{\"terminal\":\"t9\",\"ended\":true,\"reason\":\"status\",\"status\":\"${1%:*}\",\"turn\":${1#*:},\"children\":[]}" ;;
+  *) echo '{}' ;;
+esac

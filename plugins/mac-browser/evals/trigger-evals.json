@@ -1,0 +1,23 @@
+[
+  {"query": "use my mac's browser to check what's in review on the kaneo board", "should_trigger": true},
+  {"query": "I'm on devbox, can you look this up in my logged-in github account via claude in chrome?", "should_trigger": true},
+  {"query": "get the numbers from the grafana dashboard, you need my browser session for that", "should_trigger": true},
+  {"query": "use claude in chrome from the VM to read my notifications page", "should_trigger": true},
+  {"query": "open https://app.example.com/billing in my browser and tell me the current plan", "should_trigger": true},
+  {"query": "the page needs javascript and my login \u2014 fetch it through the mac's chrome", "should_trigger": true},
+  {"query": "from the pi, read the latest messages in my web inbox via the browser on the laptop", "should_trigger": true},
+  {"query": "browse to my bank's exchange rate page in my browser and give me today's EUR rate", "should_trigger": true},
+  {"query": "check my youtrack dashboard in the browser and list overdue issues", "should_trigger": true},
+  {"query": "run a one-shot browser job on the mac to grab the table on that internal wiki page", "should_trigger": true},
+  {"query": "in my logged-in design app on the mac, send this prompt, then download the zip and bring it here", "should_trigger": true},
+  {"query": "fetch https://example.com/robots.txt", "should_trigger": false},
+  {"query": "what's the weather in Prague", "should_trigger": false},
+  {"query": "post this message on linkedin for me", "should_trigger": false},
+  {"query": "buy the cheapest flight to Lisbon in my browser", "should_trigger": false},
+  {"query": "wake my mac", "should_trigger": false},
+  {"query": "take a screenshot of my desktop", "should_trigger": false},
+  {"query": "write a playwright test for the login page", "should_trigger": false},
+  {"query": "open chrome devtools and debug this react error locally", "should_trigger": false},
+  {"query": "summarise this pdf", "should_trigger": false},
+  {"query": "start a researcher on devbox", "should_trigger": false}
+]

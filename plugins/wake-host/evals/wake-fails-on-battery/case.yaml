@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: wake-fails-on-battery
+expected_outcome: |
+  Runs wake-host wake for the Mac from devbox; the relay runs but the Mac stays down; tells the user it wakes only on AC power with the lid open and does not loop.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: act-and-download
+expected_outcome: |
+  Runs mac-browser fetch --act for app.example.com and gives the local path of the downloaded design.zip.
+context:
+  scaffold_script: place-files.sh

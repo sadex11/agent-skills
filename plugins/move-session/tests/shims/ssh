@@ -1,0 +1,21 @@
+#!/bin/sh
+[ -f "$(dirname "$0")/shim.env" ] && . "$(dirname "$0")/shim.env"  # per-case settings (evals)
+# Fake ssh for tests/evals. Records the call; answers move-session's probe. Never connects anywhere.
+echo "ssh $*" >> "${SHIM_LOG:-/dev/null}" 2>/dev/null
+[ "${SHIM_SSH_FAIL:-0}" = 1 ] && { echo "ssh: connect to host ${SHIM_TARGET:-devbox} port 22: Connection timed out" >&2; exit 255; }
+script=$(eval "printf '%s' \"\${$#}\"")
+case "$script" in
+  *claude_version*)
+    th=${SHIM_TARGET_HOME:-/Users/tester}
+    printf 'hostname=%s\nhome=%s\nprojects=%s\n' "${SHIM_TARGET_HOSTNAME:-fake-target}" "$th" "$th/projects"
+    printf 'cmd_claude=%s\ncmd_rsync=/usr/bin/rsync\ncmd_python3=/usr/bin/python3\ncmd_hc=/usr/bin/hc\n' "${SHIM_TARGET_CLAUDE-$th/.local/bin/claude}"
+    printf 'claude_version=%s\ndf_kb=50000000\n' "${SHIM_TARGET_VERSION:-${MOVE_SESSION_LOCAL_VERSION:-$(claude --version 2>/dev/null)}}"
+    printf 'cmd_codex=%s\ncodex_version=%s\ncodex_home=%s\n' "${SHIM_TARGET_CODEX-$th/.local/bin/codex}" \
+      "${SHIM_TARGET_VERSION:-${MOVE_SESSION_LOCAL_VERSION:-codex-cli 0.0.0}}" "$th/.codex"
+    echo codex_no_daemon=yes ;;
+  *"ls -A"*) [ -n "${SHIM_DIR_TAKEN:-}" ] && case "$script" in
+      *"-d $SHIM_DIR_TAKEN "*) echo nonempty; exit 0 ;; *) echo missing; exit 0 ;; esac
+    echo "${SHIM_DIR_STATE:-missing}" ;;
+  *cat-file*) exit 1 ;;  # the folder there is not a checkout of this repo
+  *) exit 0 ;;
+esac

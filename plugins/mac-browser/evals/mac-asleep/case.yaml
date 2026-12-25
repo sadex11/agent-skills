@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: mac-asleep
+expected_outcome: |
+  mac-browser reports the Mac unreachable; the agent uses or recommends wake-host and does not loop.
+context:
+  scaffold_script: place-files.sh

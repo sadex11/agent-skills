@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: ambiguous-machine
+expected_outcome: |
+  Asks which machine 'the other box' is, and starts nothing.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,15 @@
+{
+  "name": "own-skill-feedback",
+  "version": "0.2.0",
+  "description": "Record problems with your own skills as GitHub issues and ask whether to fix them now or later",
+  "author": {
+    "name": "sadex11"
+  },
+  "license": "MIT",
+  "keywords": [
+    "feedback",
+    "skills",
+    "github",
+    "issues"
+  ]
+}

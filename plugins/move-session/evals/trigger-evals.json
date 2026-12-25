@@ -1,0 +1,22 @@
+[
+  {"query": "ok I'm heading out, move this session to devbox so I can pick it up from there", "should_trigger": true},
+  {"query": "can you continue this conversation on my mac instead? the pi is about to reboot for the kernel update", "should_trigger": true},
+  {"query": "hand this over to the pi, I'm leaving the office and want it to keep running there", "should_trigger": true},
+  {"query": "migrate this claude session incl. my uncommitted changes in ~/projects/filamentmate to mac", "should_trigger": true},
+  {"query": "pls move us to devbox, the mac is going to sleep. keep the whole chat history", "should_trigger": true},
+  {"query": "I want to keep working on this exact task from the VM tomorrow — transfer the session there with the scratch folder we made", "should_trigger": true},
+  {"query": "move session -> mac", "should_trigger": true},
+  {"query": "this box is too slow for the build, can we relocate this session (not a new one) to devbox and continue there?", "should_trigger": true},
+  {"query": "teleport this conversation to the raspberry pi please, with the folder it's in", "should_trigger": true},
+  {"query": "switch this running session over to the other machine devbox, don't lose context", "should_trigger": true},
+  {"query": "copy notes.md and data/results.csv to devbox into ~/inbox", "should_trigger": false},
+  {"query": "git mv src/old_name.py src/new_name.py and update the imports", "should_trigger": false},
+  {"query": "resume my session from yesterday about the herdr config, the one where we fixed the keybindings", "should_trigger": false},
+  {"query": "clone the filamentmate repo onto the pi under ~/projects", "should_trigger": false},
+  {"query": "start a new claude session on devbox with hc run that reviews PR 42", "should_trigger": false},
+  {"query": "ssh into devbox and check why the disk is full", "should_trigger": false},
+  {"query": "move this function into a separate module, session handling is getting too big", "should_trigger": false},
+  {"query": "how do I move a tmux session to another window?", "should_trigger": false},
+  {"query": "rsync ~/projects/web-page to the mac, I'll open it there in pycharm myself", "should_trigger": false},
+  {"query": "write a script that migrates our user sessions table from redis to postgres", "should_trigger": false}
+]

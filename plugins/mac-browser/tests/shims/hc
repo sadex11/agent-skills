@@ -1,0 +1,31 @@
+#!/bin/sh
+# Fake hc for mac-browser tests/evals: never starts a browser or an agent.
+# SHIM_MODE: ready (default) | down | nobrowser | noresult | nodownloads
+# SHIM_RESULT: result.json of the job. SHIM_DOWNLOAD: file name that appears in ~/Downloads once a job ran.
+[ -f "$(dirname "$0")/shim.env" ] && . "$(dirname "$0")/shim.env"
+echo "hc $*" >> "${SHIM_LOG:-/dev/null}" 2>/dev/null
+mode=${SHIM_MODE:-ready}
+case "$1" in
+  exec)
+    [ "$mode" = down ] && { echo "machine mac: connection lost" >&2; exit 1; }
+    case "$*" in
+      *pgrep*) [ "$mode" = nobrowser ] || printf 'RUNNING\n/tmp/claude-mcp-browser-bridge-t/1.sock\n' ;;
+      *"ls -1Ap"*)
+        [ "$mode" = nodownloads ] && { echo "Operation not permitted" >&2; exit 1; }
+        printf 'old.pdf\nfolder/\n'
+        if [ -n "$SHIM_DOWNLOAD" ] && grep -q '^hc run' "${SHIM_LOG:-/dev/null}"; then echo "$SHIM_DOWNLOAD"; fi ;;
+      *"wc -c"*) echo "       5" ;;
+      *base64*) echo aGVsbG8= ;;
+      *HOME*) printf /Users/tester ;;
+      *) : ;;
+    esac ;;
+  run) echo '{"address":"mac/t7","state":"live"}' ;;
+  wait) echo '{"ended":true}' ;;
+  get) echo '{"address":"mac/t7","state":"finished","exit_code":0}' ;;
+  file)
+    [ "$mode" = noresult ] && { echo "no such file" >&2; exit 1; }
+    [ -n "$SHIM_RESULT" ] && { echo "$SHIM_RESULT"; exit 0; }
+    echo '{"status":"ok","data":{"heading":"Example Domain"},"sources":["https://example.com/"],"notes":""}' ;;
+  read) echo "some screen output" ;;
+  *) echo '{}' ;;
+esac

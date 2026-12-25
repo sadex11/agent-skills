@@ -1,0 +1,3 @@
+# Codex-only extras for this skill.
+policy:
+  allow_implicit_invocation: true
