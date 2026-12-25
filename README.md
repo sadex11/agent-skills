@@ -272,7 +272,8 @@ marketplace = "your-marketplace"      # the Claude Code marketplace whose skills
 ```
 
 **Limits:** it masks common token formats, but an issue says what went wrong in your session. If the repo is public, so is
-the issue. The hook exists only in Claude Code, and only for the plugin install.
+the issue; point `repo` at a private one to keep them to yourself. The hook exists only in Claude Code, and only for the
+plugin install.
 
 Found a problem in one of the skills here? Please [open an issue](https://github.com/sadex11/agent-skills/issues).
 

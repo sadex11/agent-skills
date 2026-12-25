@@ -58,7 +58,8 @@ Then go back to the task you were doing.
   remote-session skill), and tell the user its address. Without hc, give the user the brief and the folder to start
   it in.
 - The fix follows the brief: branch `fix/<skill>-<issue>`, check the claim, smallest fix plus a test, version bump in
-  both plugin.json files, `tools/check.sh`, a PR with "Fixes #<issue>", never merged by the agent.
+  both plugin.json files, `tools/check.sh`, a PR with "Fixes <owner/repo>#<issue>" (the issues may live in another repo
+  than the code), never merged by the agent.
 
 ## Other commands
 - `list [--skill <name>] [--state open|closed|all]`: open feedback, e.g. when the user asks what is waiting.

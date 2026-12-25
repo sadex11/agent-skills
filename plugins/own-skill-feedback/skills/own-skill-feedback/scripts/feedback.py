@@ -276,7 +276,7 @@ How to fix (the user chose "fix now"):
 3. Make the smallest change that fixes it, in plugins/*/{skill}/. Add or update a unit test when a script changed,
    and an eval case under the plugin's evals/ when the agent's behaviour should change.
 4. Bump the plugin version (patch) in both .claude-plugin/plugin.json and plugin.json.
-5. Run tools/check.sh. Commit, push the branch, open a PR whose body says "Fixes #{it['number']}". Never merge it.
+5. Run tools/check.sh. Commit, push the branch, open a PR whose body says "Fixes {repo()}#{it['number']}". Never merge it.
 6. Report the PR link.
 """
     return out({"issue": it["number"], "skill": skill, "checkout": checkout(), "brief": brief})

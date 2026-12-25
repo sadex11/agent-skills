@@ -88,7 +88,7 @@ class Ledger(unittest.TestCase):
         self.record()
         b = self.fb("brief", "1")
         self.assertEqual(b["skill"], "move-session")
-        self.assertIn("Fixes #1", b["brief"])
+        self.assertIn("Fixes o/r#1", b["brief"])
         self.assertIn("fix/move-session-1", b["brief"])
 
     def test_no_repo_configured(self):
