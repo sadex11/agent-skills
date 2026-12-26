@@ -1,10 +1,14 @@
-# agent-skills
+# agent-skills: skills for Herdr
 
-Skills for coding agents that work across several machines: move a running session, start an agent somewhere else, wake a
-sleeping Mac, use its browser, and keep the skills themselves in repair. Made for Claude Code and Codex.
+**These skills are made for [Herdr](https://herdr.dev).** They let Claude Code and Codex agents that run in Herdr work
+across several machines: move a running session, start an agent somewhere else, wake a sleeping Mac, use its browser, and
+keep the skills themselves in repair.
 
-I run agents on a Mac, a Linux VM and a Raspberry Pi, and I built these skills for that setup. To use them on yours,
-describe your own machines in one small file first ([Setup](#setup)).
+> **You need Herdr first.** move-session, remote-session and mac-browser do not work without it: they start, move and read
+> terminals through `hc`, the command of Herdr's core. wake-host and own-skill-feedback also run without Herdr.
+
+I run agents in Herdr on a Mac, a Linux VM and a Raspberry Pi, and I built these skills for that setup. To use them on
+yours, describe your own machines in one small file first ([Setup](#setup)).
 
 | Skill | What it does | You say, for example |
 |---|---|---|
@@ -40,8 +44,8 @@ Raspberry Pi at home).
 
 | | move-session | remote-session | wake-host | mac-browser | own-skill-feedback |
 |---|---|---|---|---|---|
+| **Herdr** (`hc`), on both machines and linked | **yes** | **yes** | only for `hc:` probes and relays | **yes** | no |
 | Python 3.11+ | yes | yes | yes | yes | yes |
-| `hc`, on both machines and linked | yes | yes | only for `hc:` probes and relays | yes | no |
 | `ssh` between the machines | yes, and `rsync` | no | for a relay or the wake hook | no | no |
 | Other | the agent installed and logged in on the target | the agent installed and logged in there | a machine on the sleeper's LAN | a Mac with Chrome or Brave and Claude in Chrome | `gh`, logged in |
 
@@ -52,6 +56,8 @@ Raspberry Pi at home).
 Everything runs on macOS and Linux. Windows is not supported.
 
 ## Install
+
+Install [Herdr](https://herdr.dev) on each machine and link them first (see [What you need](#what-you-need)).
 
 **Claude Code**
 
