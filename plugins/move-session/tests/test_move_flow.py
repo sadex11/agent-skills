@@ -313,6 +313,7 @@ class Flow(unittest.TestCase):
 
     def test_other_worktrees_inside_the_checkout_stay_here(self):
         self.linked()
+        self.transcript.unlink()  # one session, one transcript: with two, claude-move takes the newer
         self.session(self.app)
         st = self.move()
         self.assertTrue(st["ok"], st)
