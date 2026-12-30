@@ -1,4 +1,5 @@
-"""agent_machines: the shared machines config of the move-session, remote-session, wake-host and mac-browser skills.
+"""agent_machines: the shared machines config of the move-session, remote-session, wake-host, mac-browser and
+device-chooser skills.
 
 Each of those skills carries an identical copy of this file (skills stay self-contained); tools/check.sh in the
 source repo fails when the copies differ.
@@ -13,6 +14,7 @@ over the built-in defaults below, key by key. No machine is built in: the file n
     aliases = ["rpi"]         other words the user may use for it
     workdir = "~/projects"    default folder for sessions started there
     wake = "mac"              key of a [wake.<key>] table when the machine sleeps
+    choose = { heavy = "ask" } read by device-chooser; see references/config.md
 
     [agents.<name>]           how to start an agent CLI
     argv = ["claude"]
@@ -89,11 +91,12 @@ def resolve(spec: str, cfg: dict) -> str:
     s = (spec or "").strip().lower()
     if not s:
         raise ConfigError("no machine given")
-    for key, m in cfg["machines"].items():
-        names = [key.lower(), str(m.get("hc", "")).lower()]
-        names += [str(a).lower() for a in m.get("aliases", [])] + [str(h).lower() for h in m.get("hostnames", [])]
-        if s in names:
-            return key
+    # A machine's own name wins over another machine's alias, whatever the order in the file.
+    for names_of in (lambda k, m: [k], lambda k, m: [m.get("hc", "")],
+                     lambda k, m: [*m.get("aliases", []), *m.get("hostnames", [])]):
+        for key, m in cfg["machines"].items():
+            if s in [str(n).lower() for n in names_of(key, m)]:
+                return key
     if not cfg["machines"]:
         raise ConfigError(f"no machines configured: describe yours in {config_path()} (see references/config.md)")
     raise ConfigError(f"unknown machine {spec!r}; known: {', '.join(sorted(cfg['machines']))}. "
@@ -104,7 +107,10 @@ def self_key(cfg: dict, hostname: str | None = None) -> str | None:
     """The key of the machine this runs on, from `hostname`; $AGENT_MACHINES_SELF overrides."""
     forced = os.environ.get("AGENT_MACHINES_SELF") or os.environ.get("EVAL_AGENT_MACHINES_SELF")
     if forced:
-        return forced
+        try:
+            return resolve(forced, cfg)
+        except ConfigError:
+            return None  # like a hostname that no machine lists
     hn = (hostname or socket.gethostname()).lower()
     short = hn.split(".")[0]
     for key, m in cfg["machines"].items():

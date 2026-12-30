@@ -1,6 +1,6 @@
 # Shared machines config (`machines.toml`)
 
-The move-session, remote-session, wake-host and mac-browser skills read one file:
+The move-session, remote-session, wake-host, mac-browser and device-chooser skills read one file:
 `~/.config/agent-machines/machines.toml`, or the path in `$AGENT_MACHINES_CONFIG`. Put the same file on every machine. It
 holds personal data (MAC address, LAN): keep it out of any repo, mode 600.
 
@@ -44,6 +44,19 @@ model_flag = "-m"                  # flag that takes --model's value
 ```
 
 Built in: `claude` (`--model`) and `codex` (`-m`).
+
+## Choosing (device-chooser)
+
+Optional. Which jobs a machine may get without a question, on top of what the probe finds (load, memory, tools):
+
+```toml
+[machines.mac.choose]
+heavy = "ask"                      # heavy jobs there: "yes", "ask" the user first, or "no"
+max_heavy = 2                      # heavy jobs at once, those started by device-chooser (default: cores / 4, at least 1)
+max_agents = 6                     # no new job when this many agents are working there (default: no limit)
+```
+
+`heavy` is `"ask"` for a machine with `wake` (somebody's laptop) and `"yes"` for the others unless you set it.
 
 ## Wake (wake-host)
 

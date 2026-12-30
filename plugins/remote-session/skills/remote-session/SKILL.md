@@ -17,13 +17,14 @@ directory plus `/scripts/remote-session`). In Codex, run it with escalated permi
 ```
 lists the configured machines, marks this one, and shows whether hc can reach each. Each has its own aliases,
 such as "laptop" or "rpi". If the user's words don't clearly name a machine, ask. If it is this machine,
-say so: a local helper is fine, but check that is what they want.
+say so: a local helper is fine, but check that is what they want. When the user leaves the machine open ("wherever there
+is room", "spread them out"), the device-chooser skill picks it from the current load.
 
 ## 2. Start
 ```
 <skill-dir>/scripts/remote-session start <machine> "<task>" [--agent claude|codex] [--model M]
     [--template researcher|implementer|reviewer|reviewer-opus] [--cwd DIR] [--name NAME]
-    [--agent-arg=FLAG]
+    [--agent-arg=FLAG] [--outlive-parent]
 ```
 - Write a task the agent can do alone: goal, folder, what "done" means, what it must not do (push, merge, delete).
 - `--template` uses an hc template (`hc templates`); templates already tell the agent its rules and how to report.
@@ -39,6 +40,8 @@ say so: a local helper is fine, but check that is what they want.
 - Name it after its job (`tests-fts4`, `research-wol`); 1-32 of a-z 0-9 - _. The script prints
   `STARTED <address>`, such as `pi/t4v`. **Use that address in every later command**: a name only resolves on its
   own machine.
+- The started agent ends when this session ends (hc closes children with their parent). Add `--outlive-parent` when it
+  must go on without you, and tell the user its address, because nobody else will close it.
 - Heavy work on the Mac needs the user's yes first.
 
 Exit code 3, `NOT STARTED: … not reachable`: the machine is asleep or offline. If the message says it can sleep, use

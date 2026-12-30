@@ -1,6 +1,6 @@
 {
   "name": "move-session",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Move the running Claude Code or Codex session to another of your machines, with its conversation and files",
   "author": { "name": "sadex11" },
   "license": "MIT",

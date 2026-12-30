@@ -60,25 +60,28 @@ def hc_json(args: list[str], timeout: int = 60):
     return rc, data, (err or out).strip()
 
 
-def hc_links() -> dict[str, str]:
-    """hc machine name -> state, from `hc machine ls` on this machine."""
+def hc_links() -> dict[str, str] | None:
+    """hc machine name -> state, from `hc machine ls` on this machine; None when hc does not answer."""
     rc, data, _ = hc_json(["machine", "ls"], 20)
     if rc != 0 or not isinstance(data, dict):
-        return {}
+        return None
     return {m.get("name"): m.get("state", "?") for m in data.get("machines", [])}
 
 
-def reachable(on: str) -> tuple[bool, str]:
-    """True when hc can run a command on that machine right now."""
+def reachable(on: str) -> tuple[bool, str, bool]:
+    """Whether hc can run a command on that machine right now, why (not), and whether it may only be asleep."""
     if not on:
-        return True, "this machine"
-    state = hc_links().get(on)
+        return True, "this machine", False
+    links = hc_links()
+    if links is None:
+        return False, "hc on this machine does not answer (`hc server status`)", False
+    state = links.get(on)
     if state is None:
-        return False, f"hc on this machine does not know {on!r} (add it with `hc machine add`)"
+        return False, f"hc on this machine does not know {on!r} (add it with `hc machine add`)", False
     rc, _, err = run(["hc", "exec", "--on", on, "--timeout", "15", "true"], 30)
     if rc != 0:
-        return False, f"hc link to {on} is {state}, a test command failed: {err[:200] or rc}"
-    return True, state
+        return False, f"hc link to {on} is {state}, a test command failed: {err[:200] or rc}", True
+    return True, state, False
 
 
 def remote_home(on: str) -> str:
@@ -132,6 +135,8 @@ def build_start(args, cfg: dict, me: str | None) -> tuple[list[str], dict]:
     cmd = ["hc", "run", "--bg", "--json", "--name", name, "--label", LABEL]
     for lab in args.label or []:
         cmd += ["--label", lab]
+    if args.outlive_parent:
+        cmd.append("--outlive-parent")
     if on:
         cmd += ["--on", on]
     info = {"machine": key, "on": on or "(this machine)", "name": name}
@@ -145,9 +150,9 @@ def cmd_start(args, cfg: dict, me: str | None) -> int:
         print(f"remote-session: {e}", file=sys.stderr)
         return 2
     on = ctx["on"]
-    ok, why = reachable(on)
+    ok, why, maybe_asleep = reachable(on)
     if not ok:
-        wake = ctx["mach"].get("wake")
+        wake = maybe_asleep and ctx["mach"].get("wake")
         hint = " It may be asleep: wake it with the wake-host skill, then start again." if wake else ""
         print(f"NOT STARTED: {ctx['key']} is not reachable: {why}.{hint}", file=sys.stderr)
         return EXIT_UNREACHABLE
@@ -175,6 +180,10 @@ def cmd_start(args, cfg: dict, me: str | None) -> int:
         print(json.dumps({"would_run": cmd, **ctx["info"]}, indent=2))
         return 0
     rc, data, err = hc_json(cmd[1:], 90)
+    if rc == 124:
+        print(f"UNKNOWN: hc run did not answer in 90 s, so {ctx['info']['name']} may be running on {ctx['key']}. Look with "
+              "`hc ls` before you start it again.", file=sys.stderr)
+        return 1
     if rc != 0 or not isinstance(data, dict) or not data.get("address"):
         print(f"NOT STARTED: hc run failed ({rc}): {err[:400]}", file=sys.stderr)
         return 1
@@ -232,7 +241,7 @@ def cmd_wait(address: str, timeout: int) -> int:
 
 
 def cmd_machines(cfg: dict, me: str | None, as_json: bool) -> int:
-    links = hc_links()
+    links = hc_links() or {}
     rows = []
     for key, m in sorted(cfg["machines"].items()):
         on = am.hc_target(cfg, key, me)
@@ -285,6 +294,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--label", action="append")
     s.add_argument("--agent-arg", action="append", help="extra argument for the agent CLI, as --agent-arg=--flag (repeatable)")
     s.add_argument("--no-footer", action="store_true", help="do not append the report-back instructions")
+    s.add_argument("--outlive-parent", action="store_true",
+                   help="keep it running when this session ends (by default it ends too)")
     s.add_argument("--dry-run", action="store_true")
     se = sub.add_parser("send")
     se.add_argument("address")

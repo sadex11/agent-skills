@@ -19,6 +19,10 @@ Only when the skill itself was at fault, and of one of these kinds:
 - `correction`: the user corrected you about something the skill told you;
 - `gap`: the skill did not cover the case, so you had to improvise.
 
+One more kind is not a fault: `decision`, when a skill left a choice to the user and tells you to record how they decided
+(device-chooser does). Put the situation in `--summary` and the answer in `--resolution`. Skip step 3 for it: there is
+nothing to fix.
+
 Not feedback: your own slip, a network or service outage, missing credentials, a problem in the user's project.
 When the end-of-turn check asks and nothing applies, end the turn with no further output.
 
@@ -27,7 +31,8 @@ When the end-of-turn check asks and nothing applies, end the turn with no furthe
 <skill-dir>/scripts/own-skill-feedback record --skill <name> --kind <kind> \
   --signature "<short stable description, e.g. 'plan fails on target alias mac'>" \
   --summary "<what happened, what was expected, 2-5 sentences>" \
-  [--evidence "<command and the shortest decisive error lines>"] [--suggestion "<the change you'd make>"]
+  [--evidence "<command and the shortest decisive error lines>"] [--suggestion "<the change you'd make>"] \
+  [--resolution "<kind decision: how the user decided>"]
 ```
 - The signature is the dedup key: the same signature for the same skill adds a comment to the existing issue (or
   reopens it if it was closed) instead of opening a new one. Keep it short and free of run-specific values (ids,

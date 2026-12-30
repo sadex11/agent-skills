@@ -1,6 +1,6 @@
 {
   "name": "remote-session",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Start Claude Code, Codex or hc-template agents on another of your machines through hc, and talk to them",
   "author": {
     "name": "sadex11"

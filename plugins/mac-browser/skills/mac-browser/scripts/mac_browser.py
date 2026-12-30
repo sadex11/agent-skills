@@ -216,9 +216,14 @@ def collect_downloads(on: str, folder: str, before: set[str], out_dir: Path) -> 
     return got
 
 
+LOST_AFTER = 15  # failed looks, LOOK_PAUSE seconds apart, before the job's terminal counts as gone
+LOOK_PAUSE = 2.0
+
+
 def wait_finished(addr: str, deadline: float) -> dict:
     """Wait until the job's terminal has finished (or the deadline passed); return `hc get`."""
     info: dict = {}
+    failed = 0  # looks in a row without an answer: a short link loss must not end a running job
     while True:
         left = int(deadline - time.time())
         if left <= 0:
@@ -229,9 +234,10 @@ def wait_finished(addr: str, deadline: float) -> dict:
             info = json.loads(out) if rc == 0 else {}
         except ValueError:
             info = {}
-        if info.get("state") == "finished" or not info:
+        failed = 0 if info else failed + 1
+        if info.get("state") == "finished" or failed >= LOST_AFTER:
             return info
-        time.sleep(2)
+        time.sleep(LOOK_PAUSE)
 
 
 def cmd_fetch(cfg: dict, args) -> int:

@@ -4,6 +4,7 @@ whether it gets fixed now or later.
 
 Commands (all print JSON on stdout):
   record --skill S --kind K --signature SIG --summary TEXT [--evidence TEXT] [--suggestion TEXT] [--version V]
+         [--resolution TEXT]   (kind decision only, required there)
          one issue per (skill, signature): creates it, or comments on the open one, or reopens a closed one
   later N [--note TEXT]      mark issue N to be fixed later (label fix-later + comment)
   now N [--note TEXT]        note that a fix started now (comment, label fix-later removed)
@@ -12,7 +13,8 @@ Commands (all print JSON on stdout):
   where                      the ledger repo and the local checkout used for fixes
 
 Kinds: script (a bundled script or documented command failed), stale (the skill said something wrong or outdated),
-correction (the user corrected the agent about what the skill told it), gap (the agent had to improvise).
+correction (the user corrected the agent about what the skill told it), gap (the agent had to improvise),
+decision (no defect: the skill left a choice to the user; --resolution says how they decided).
 
 Repo: $AGENT_SKILLS_FEEDBACK_REPO, else `repo` in ~/.config/agent-skills-feedback/config.toml. There is no default.
 Checkout: $AGENT_SKILLS_FEEDBACK_CHECKOUT, else `checkout` in that file. Writes go through the `gh` login (GH_TOKEN / GITHUB_TOKEN are removed from its
@@ -41,7 +43,7 @@ _SHIMS = os.environ.get("AGENT_SKILLS_FEEDBACK_SHIMS") or os.environ.get("EVAL_A
 if _SHIMS:
     os.environ["PATH"] = os.path.abspath(_SHIMS) + os.pathsep + os.environ.get("PATH", "")
 
-KINDS = ("script", "stale", "correction", "gap")
+KINDS = ("script", "stale", "correction", "gap", "decision")
 LABELS = {
     "skill-feedback": ("5319e7", "Problem with one of our own skills, found while using it"),
     "fix-later": ("fbca04", "own-skill-feedback: the user chose to fix it later"),
@@ -49,7 +51,10 @@ LABELS = {
 SECRET_PATTERNS = [
     (re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"), "<github-token>"),
     (re.compile(r"\b(sk-[A-Za-z0-9_-]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})"), "<secret>"),
-    (re.compile(r"(?i)\b(password|passwd|token|secret|api[_-]?key)(\s*[=:]\s*)(\S+)"), r"\1\2<redacted>"),
+    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"), r"\1 <redacted>"),
+    (re.compile(r"\b([a-z][a-z0-9+.-]*://[^\s:/@]*):[^\s/@]+@"), r"\1:<redacted>@"),
+    (re.compile(r"""(?i)\b(password|passwd|token|secret|api[_-]?key)(["']?\s*[=:]\s*)(?!["']?(?:bearer|basic) )("[^"]*"|'[^']*'|\S+)"""),
+     r"\1\2<redacted>"),
     (re.compile(r"\b([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}\b"), "<mac-address>"),
 ]
 
@@ -203,18 +208,22 @@ def cmd_record(a) -> int:
     if a.kind not in KINDS:
         print(f"own-skill-feedback: --kind must be one of {', '.join(KINDS)}", file=sys.stderr)
         return 2
+    if (a.kind == "decision") != bool(a.resolution):
+        print("own-skill-feedback: --resolution goes with --kind decision, and that kind needs it", file=sys.stderr)
+        return 2
     skill = a.skill.split(":")[-1].strip()
     key = key_of(skill, a.signature)
     version = a.version or installed_version(skill) or "unknown"
     host = socket.gethostname().split(".")[0]
     when = time.strftime("%Y-%m-%d %H:%M %Z")
     summary, evidence, suggestion = redact(a.summary), redact(a.evidence or ""), redact(a.suggestion or "")
+    decided = f"\n## How the user decided\n{redact(a.resolution)}\n" if a.resolution else ""
     existing = find_existing(skill, key)
     if existing:
         n = str(existing["number"])
         reopened = existing["state"].upper() == "CLOSED"
         head = "Recurred after it was closed" if reopened else "Seen again"
-        body = f"**{head}** {when} on {host}, version {version}.\n\n{summary}\n"
+        body = f"**{head}** {when} on {host}, version {version}.\n\n{summary}\n{decided}"
         if evidence:
             body += f"\n<details><summary>Evidence</summary>\n\n```\n{evidence[:6000]}\n```\n</details>\n"
         if reopened:
@@ -222,9 +231,9 @@ def cmd_record(a) -> int:
         gh_ok(["issue", "comment", n, "--repo", repo(), "--body-file", "-"], body)
         return out({"action": "reopened" if reopened else "commented", "issue": int(n), "url": existing["url"],
                     "key": key})
-    title = f"[{skill}] {a.kind}: {a.signature.strip()[:90]}"
+    title = f"[{skill}] {a.kind}: {redact(a.signature.strip())[:90]}"
     body = (f"**Skill:** `{skill}` (version {version})\n**Kind:** {a.kind}\n**Seen:** {when} on {host}\n\n"
-            f"## What happened\n{summary}\n")
+            f"## {'Situation' if decided else 'What happened'}\n{summary}\n{decided}")
     if evidence:
         body += f"\n## Evidence\n```\n{evidence[:6000]}\n```\n"
     if suggestion:
@@ -308,6 +317,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--evidence")
     r.add_argument("--suggestion")
     r.add_argument("--version")
+    r.add_argument("--resolution", help="kind decision: how the user decided")
     for name in ("later", "now"):
         p = sub.add_parser(name)
         p.add_argument("number", type=int)

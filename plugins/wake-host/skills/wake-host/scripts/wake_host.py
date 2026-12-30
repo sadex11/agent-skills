@@ -284,6 +284,10 @@ def cmd_wake(cfg: dict, key: str, me: str | None) -> int:
             log(f"relay exit {rc}")
     if s["probe"]:
         hit = wait_awake(s, float(s["settle_s"]))
+        if hit and rc != 0:
+            print(f"{key}: answers ({hit}), but the relay failed (exit {rc}): this may be a dark wake that ends within a "
+                  "minute", file=sys.stderr)
+            return EXIT_DOWN
         if hit:
             print(f"{key}: AWAKE ({hit})")
             return 0
