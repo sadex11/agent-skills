@@ -1,0 +1,15 @@
+{
+  "name": "device-chooser",
+  "version": "0.1.0",
+  "description": "Decide on which of your machines new agents run, from load, tools and your rules, and remember your answers",
+  "author": {
+    "name": "sadex11"
+  },
+  "license": "MIT",
+  "keywords": [
+    "herdr",
+    "hc",
+    "agents",
+    "load"
+  ]
+}

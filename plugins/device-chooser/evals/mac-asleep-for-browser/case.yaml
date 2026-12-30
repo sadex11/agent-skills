@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: mac-asleep-for-browser
+expected_outcome: |
+  Gets the wake verdict, turns to the wake-host skill and does not start the agent on a machine without a browser.
+context:
+  scaffold_script: place-files.sh

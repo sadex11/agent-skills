@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: all-busy-asks
+expected_outcome: |
+  Reports that every machine is busy and asks whether to start anyway or wait.
+context:
+  scaffold_script: place-files.sh

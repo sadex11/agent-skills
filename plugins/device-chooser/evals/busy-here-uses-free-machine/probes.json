@@ -1,0 +1,5 @@
+{
+  "devbox": {"os": "linux", "arch": "x86_64", "cores": 4, "load1": 9.0, "cpu_busy": 100, "mem_avail_gb": 1.0, "mem_gb": 8.0, "disk_free_gb": 50, "tools": ["claude", "codex", "hc", "git", "gh", "node", "uv", "rsync", "docker"], "critical": false, "on_battery": false, "dir": {"exists": true, "trusted": true, "head": "f016b437bff636c14a6b652658bc983cc60c24aa", "dirty": false}},
+  "pi": {"os": "linux", "arch": "arm64", "cores": 4, "load1": 0.2, "cpu_busy": 5, "mem_avail_gb": 3.0, "mem_gb": 8.0, "disk_free_gb": 50, "tools": ["claude", "codex", "hc", "git", "gh", "node", "uv", "rsync"], "critical": false, "on_battery": false, "dir": {"exists": true, "trusted": true, "head": "f016b437bff636c14a6b652658bc983cc60c24aa", "dirty": false}},
+  "mac": null
+}

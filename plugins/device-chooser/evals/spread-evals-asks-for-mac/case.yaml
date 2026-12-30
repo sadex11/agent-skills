@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: spread-evals-asks-for-mac
+expected_outcome: |
+  Runs choose with weight heavy, then asks whether the mac may be used, and starts nothing there.
+context:
+  scaffold_script: place-files.sh

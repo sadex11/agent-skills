@@ -10,6 +10,7 @@ describe your own machines in one small file first ([Setup](#setup)).
 |---|---|---|
 | [move-session](#move-session) | Moves the running session to another machine, with the conversation and every uncommitted file | "move this session to devbox" |
 | [remote-session](#remote-session) | Starts an agent on another machine, talks to it, brings its report back | "run the tests on the pi in a separate agent" |
+| [device-chooser](#device-chooser) | Decides which machine takes the next agents, from load, tools and your rules, and remembers your answers | "run these evals wherever there is room" |
 | [wake-host](#wake-host) | Checks whether a machine sleeps and wakes it with Wake-on-LAN | "is my mac awake? wake it" |
 | [mac-browser](#mac-browser) | Uses the logged-in browser on your Mac from a machine that has none | "check the board in my browser" |
 | [own-skill-feedback](#own-skill-feedback) | Files a GitHub issue when a skill fails, then asks: fix now or later? | "log this as a skill bug" |
@@ -28,9 +29,11 @@ Each skill works alone. Together they cover a normal day with more than one mach
 1. A session on the laptop has become a long job. **"Move this session to devbox."** The laptop can sleep now.
 2. On devbox the agent needs the tests run on arm64. It **starts a helper on the pi**, keeps working, and gets the report
    as a message.
-3. Then it needs a page behind a login. The browser is on the Mac, and the Mac is asleep. It **wakes the Mac**, **runs one
+3. Twelve eval runs are left, and devbox is busy. It **looks at the load of all three machines**, starts what fits on each,
+   and asks before it puts heavy work on the laptop.
+4. Then it needs a page behind a login. The browser is on the Mac, and the Mac is asleep. It **wakes the Mac**, **runs one
    browser job there** and gets JSON back.
-4. One of the skills got something wrong on the way. At the end of the turn the agent **files an issue** and asks whether to
+5. One of the skills got something wrong on the way. At the end of the turn the agent **files an issue** and asks whether to
    fix it now.
 
 The examples below use three made-up machines: `mac` (a laptop that sleeps), `devbox` (a Linux server) and `pi` (a
@@ -38,12 +41,12 @@ Raspberry Pi at home).
 
 ## What you need
 
-| | move-session | remote-session | wake-host | mac-browser | own-skill-feedback |
-|---|---|---|---|---|---|
-| Python 3.11+ | yes | yes | yes | yes | yes |
-| `hc`, on both machines and linked | yes | yes | only for `hc:` probes and relays | yes | no |
-| `ssh` between the machines | yes, and `rsync` | no | for a relay or the wake hook | no | no |
-| Other | the agent installed and logged in on the target | the agent installed and logged in there | a machine on the sleeper's LAN | a Mac with Chrome or Brave and Claude in Chrome | `gh`, logged in |
+| | move-session | remote-session | device-chooser | wake-host | mac-browser | own-skill-feedback |
+|---|---|---|---|---|---|---|
+| Python 3.11+ | yes | yes | yes, on all machines | yes | yes | yes |
+| `hc`, on both machines and linked | yes | yes | yes | only for `hc:` probes and relays | yes | no |
+| `ssh` between the machines | yes, and `rsync` | no | no | for a relay or the wake hook | no | no |
+| Other | the agent installed and logged in on the target | the agent installed and logged in there | remote-session, to start the agents | a machine on the sleeper's LAN | a Mac with Chrome or Brave and Claude in Chrome | `gh`, logged in |
 
 `hc` is the command of [Herdr](https://herdr.dev)'s core: it keeps terminals alive and lets machines reach each other's.
 `hc machine ls` shows the linked machines and `hc machine add` links one. My own Herdr setup is in
@@ -58,7 +61,7 @@ Everything runs on macOS and Linux. Windows is not supported.
 ```sh
 claude plugin marketplace add sadex11/agent-skills
 claude plugin install move-session@sadex11 -s user
-# the others the same way: remote-session, wake-host, mac-browser, own-skill-feedback
+# the others the same way: remote-session, device-chooser, wake-host, mac-browser, own-skill-feedback
 # update later:
 claude plugin marketplace update sadex11 && claude plugin update move-session@sadex11
 ```
@@ -94,7 +97,7 @@ order; the target machine does not need it.
 
 ## Setup
 
-move-session, remote-session, wake-host and mac-browser read one file, `~/.config/agent-machines/machines.toml`. No machine
+move-session, remote-session, device-chooser, wake-host and mac-browser read one file, `~/.config/agent-machines/machines.toml`. No machine
 is built in, so write it first, and put the same file on every machine:
 
 ```toml
@@ -113,6 +116,7 @@ hostnames = ["macbook", "macbook.local"]
 aliases = ["laptop", "macbook"]
 workdir = "~/projects"
 wake = "mac"                          # it sleeps: see [wake.mac]
+choose = { heavy = "ask", max_heavy = 2 }   # only for device-chooser
 
 [wake.mac]                            # only for wake-host
 mac = "aa:bb:cc:dd:ee:ff"             # its Wi-Fi MAC address
@@ -195,6 +199,46 @@ remote-session close pi/t9
 templates; mine are in [herdr-config](https://github.com/sadex11/herdr-config).
 
 **Limits:** Claude Code stops at its trust question in a folder it has never been opened in, so start agents in a known one.
+
+### device-chooser
+
+Decides on which of your machines new agents should run, then starts them there. This session stays the coordinator: it
+hands out the work, gets the reports as messages and closes the agents at the end.
+
+**Use it when**
+- There are more jobs than this machine can take: "I have 12 eval runs and devbox is busy, use my other machines too".
+- A job needs something that is missing here: "I need an agent with a browser, sort out where it should run".
+- You just want to know: "which of my machines is free?"
+
+**What the agent runs**
+
+```sh
+device-chooser probe
+# devbox*      linux/x86_64  load 7.3/4 cores   cpu 75%  mem 4.1/7.8 GB free    working agents 4  room: 1 light, 0 normal, 0 heavy
+# mac          darwin/arm64  load 2.1/14 cores  cpu 11%  mem 13.0/24.0 GB free  working agents 1  room: 24 light, 12 normal, 5 heavy
+# pi           linux/arm64   load 0.0/4 cores   cpu 0%   mem 2.8/3.7 GB free    working agents 0  room: 4 light, 2 normal, 1 heavy
+device-chooser choose --weight heavy --kind evals --jobs 4 --repo ~/projects/app
+```
+
+`choose` starts nothing. It prints a verdict as JSON: `go` with the start command for each machine, `ask` with a question for
+you, `wake` when the only fitting machine sleeps, or `wait`.
+
+**How it decides**
+1. It asks every machine at once for load, memory, tools, power and the project folder. This takes about two seconds and
+   installs nothing there.
+2. Machines that cannot do the job are out: no browser, wrong CPU, no such folder, or a folder in which Claude Code would
+   stop at its trust question.
+3. The job stays here while there is room. Otherwise it goes to a machine with the same commit, then to the one with the
+   most room. A batch is spread over all of them, and what does not fit waits.
+4. Heavy work on a laptop, or on battery, needs your yes.
+
+**It remembers.** When it had to ask, it also asks whether your answer is for this time or for always. "Always" is kept in
+`~/.local/state/device-chooser/decisions.jsonl`, for that kind of job only, and your other machines pick it up. If
+own-skill-feedback is set up, the case is also recorded there. `device-chooser decisions` lists the answers and
+`device-chooser forget <id>` drops one.
+
+**Limits:** room is an estimate from fixed costs per light, normal and heavy job. It does not see the usage limits of your
+model account, which all machines may share. It does not copy code: it tells the agent when the other checkout differs.
 
 ### wake-host
 
@@ -293,16 +337,17 @@ It comes with its own command-line tool, so it lives in its own repo,
 These skills act on your machines with your rights. Before you install them, know that:
 
 - move-session copies your files and the whole conversation to the target, and marks the folder as trusted there.
-- remote-session starts agents that can do what your agent on that machine is allowed to do.
+- remote-session and device-chooser start agents that can do what your agent on that machine is allowed to do.
 - mac-browser uses the browser where you are logged in.
 - Nothing is sent to me. The skills talk to your machines, to your agent's provider and, for feedback, to the GitHub repo you
   set.
 
 ## Tests
 
-- About 100 unit tests, with fake `ssh`, `hc` and `gh`, so nothing leaves the computer. They run on every push.
+- About 150 unit tests, with fake `ssh`, `hc` and `gh`, so nothing leaves the computer. They run on every push.
 - Eval cases per skill: a real agent gets a request, and graders check what it did. They cost model time, so I run them by
   hand.
+- device-chooser, 2026-12-30: 9 eval cases, each passed in its last runs (2 or more); 18 of 20 trigger queries picked the right skill.
 - Tests on my real machines. For move-session: tell a session a secret word, move it, ask for the word.
 
 ## Development
@@ -321,7 +366,7 @@ plugins/<name>/
   addresses and, from a deny file outside the repo, your own host names. Run both before a commit.
 - A skill is self-contained: portable frontmatter only, scripts called by paths relative to the skill, no
   `${CLAUDE_PLUGIN_ROOT}`. Skill names are unique across plugins.
-- Four skills carry the same `scripts/agent_machines.py` and `references/config.md`. Change all copies together;
+- Five skills carry the same `scripts/agent_machines.py` and `references/config.md`. Change all copies together;
   `tools/check.sh` fails when they differ.
 
 Run the evals of one plugin. The results stay outside the repo:

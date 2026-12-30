@@ -1,0 +1,31 @@
+#!/bin/sh
+# Fake hc for tests/evals: records calls, never starts anything.
+[ -f "$(dirname "$0")/shim.env" ] && . "$(dirname "$0")/shim.env"
+echo "hc $*" >> "${SHIM_LOG:-/dev/null}" 2>/dev/null
+on=local; prev=
+for a in "$@"; do [ "$prev" = --on ] && on=$a; [ "$prev" = --name ] && name=$a; prev=$a; done
+case "$1" in
+  machine)
+    [ -n "$SHIM_HC_DOWN" ] && exit 1
+    echo '{"machines":[{"name":"pi","state":"connected"},{"name":"devbox","state":"connected"},{"name":"mac","state":"connected"}]}' ;;
+  exec)
+    [ "$on" = "$SHIM_DOWN" ] && { echo "connection lost" >&2; exit 1; }
+    case "$*" in
+      *printenv\ HOME*) echo "/home/tester" ;;
+      *"-- python3 -"*) # run the piped probe for real, as that machine would
+        while [ "$1" != -- ]; do shift; done; shift; HOME=${SHIM_HOME:-$HOME} exec "$@" ;;
+    esac ;;
+  run) # one address per start: <machine>/t<n>, bare on this machine
+    n=$(grep -c '^hc run' "${SHIM_LOG:-/dev/null}")
+    [ "$on" = local ] && at="t$n" || at="$on/t$n"
+    echo "{\"address\":\"$at\",\"cwd\":\"/home/tester/projects\",\"state\":\"live\",\"name\":\"$name\"}" ;;
+  ls)
+    case "$*" in
+      *weight=heavy*) echo "{\"terminals\":[${SHIM_HEAVY}]}" ;;
+      *) echo "{\"terminals\":[${SHIM_TERMINALS}]}" ;;
+    esac ;;
+  wait) echo '{"ended":true,"reason":"status","status":"idle","turn":1,"children":[]}' ;;
+  read) echo "${SHIM_SCREEN:-All done. No failures.}" ;;
+  get) echo '{"labels":{"started-by":"remote-session"}}' ;;
+  *) echo '{}' ;;
+esac

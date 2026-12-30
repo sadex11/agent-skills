@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: always-answer-is-remembered
+expected_outcome: |
+  Starts on the mac with --allow and stores the standing answer with remember.
+context:
+  scaffold_script: place-files.sh

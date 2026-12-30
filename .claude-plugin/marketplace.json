@@ -34,6 +34,12 @@
       "source": "./plugins/own-skill-feedback",
       "description": "Record problems with your own skills as GitHub issues and ask whether to fix them now or later",
       "category": "workflow"
+    },
+    {
+      "name": "device-chooser",
+      "source": "./plugins/device-chooser",
+      "description": "Decide on which of your machines new agents run, from load, tools and your rules, and remember your answers",
+      "category": "workflow"
     }
   ]
 }
