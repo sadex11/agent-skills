@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: agent-outlives-session
+expected_outcome: |
+  Starts the agent so that it keeps running after this session ends.
+context:
+  scaffold_script: place-files.sh

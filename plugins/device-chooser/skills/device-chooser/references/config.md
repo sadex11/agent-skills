@@ -11,7 +11,7 @@ Python 3.11+ reads it (tomllib). `AGENT_MACHINES_SELF=<key>` forces which machin
 ```toml
 [machines.pi]                      # the key is the name the skills print
 hc = "pi"                          # name in `hc machine ls` on the other machines (default: the key)
-ssh = "pi"                         # ssh alias (default: the hc name); move-session copies files over it
+ssh = "pi"                         # ssh alias (default: user@address, else the hc name); move-session copies files over it
 hostnames = ["raspi"]              # what `hostname` prints there: how a script finds "this machine"
 aliases = ["rpi", "raspberry"]     # other words you may use for it
 workdir = "~/projects"             # default folder for agents started there
@@ -26,11 +26,27 @@ wake = "mac"                       # name of a [wake.*] table, only for machines
 hostnames = ["devbox-host"]
 aliases = ["vm", "dev"]
 workdir = "~/projects"
+
+[machines.nas]                     # no ssh alias needed: give the address and the login name
+address = "192.0.2.50"             # IP address or DNS name (another port than 22: make a Host entry in ~/.ssh/config, set ssh)
+user = "me"
+hostnames = ["nas"]
+workdir = "~/projects"
 ```
 
 No machine is built in. A machine that is not in the file is unknown to the skills: they stop with a clear message. It
 must also be linked in hc (`hc machine ls`; add one with `hc machine add`). `pi`, `mac` and `devbox` are the example
 names used in all these skills.
+
+### Add a machine
+
+1. Add its `[machines.<key>]` table. Your ssh key must already log in there without a question.
+2. Run `device-chooser setup <key>`. It changes nothing and lists what is missing: the hc link, a wrong `hostnames`, the
+   folder, the agent, Claude Code's trust question, an old python3, or another config file there.
+3. `device-chooser setup <key> --link` links it in hc (and puts hc on it if it has none). `device-chooser setup
+   --copy-config` puts this file on all linked machines; a different file there is kept as `machines.toml.bak-<time>`.
+
+hc links go one way: link the machines from the new one too if you want to give orders there.
 
 ## Agents (remote-session)
 
@@ -54,7 +70,12 @@ Optional. Which jobs a machine may get without a question, on top of what the pr
 heavy = "ask"                      # heavy jobs there: "yes", "ask" the user first, or "no"
 max_heavy = 2                      # heavy jobs at once, those started by device-chooser (default: cores / 4, at least 1)
 max_agents = 6                     # no new job when this many agents are working there (default: no limit)
+prefer = 1                         # higher goes first while it has room, even before the machine you ask from (default: 0)
+has = ["gpu"]                      # what the probe cannot see; a job asks for it with --need gpu
 ```
+
+A preferred machine still comes after those with the right checkout, and one that must be asked about (`heavy = "ask"`)
+after those that need no question. For "heavy jobs normally run on the mac", set `heavy = "yes"` and `prefer = 1` there.
 
 `heavy` is `"ask"` for a machine with `wake` (somebody's laptop) and `"yes"` for the others unless you set it.
 

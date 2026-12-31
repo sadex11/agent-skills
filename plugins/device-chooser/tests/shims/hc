@@ -7,7 +7,9 @@ for a in "$@"; do [ "$prev" = --on ] && on=$a; [ "$prev" = --name ] && name=$a; 
 case "$1" in
   machine)
     [ -n "$SHIM_HC_DOWN" ] && exit 1
-    echo '{"machines":[{"name":"pi","state":"connected"},{"name":"devbox","state":"connected"},{"name":"mac","state":"connected"}]}' ;;
+    if [ "$2" = add ]; then [ -z "$SHIM_ADD_FAILS" ] || { echo "ssh: Permission denied (publickey)" >&2; exit 1; }; echo '{}'; exit 0; fi
+    [ -z "$SHIM_ADD_FAILS" ] && added=$(sed -n 's/^hc machine add .*--name \([a-z0-9-]*\).*/,{"name":"\1","state":"connected"}/p' "${SHIM_LOG:-/dev/null}" 2>/dev/null | tr -d '\n')
+    echo '{"machines":[{"name":"pi","state":"connected"},{"name":"devbox","state":"connected"},{"name":"mac","state":"connected"}'"$added"']}' ;;
   exec)
     [ "$on" = "$SHIM_DOWN" ] && { echo "connection lost" >&2; exit 1; }
     case "$*" in

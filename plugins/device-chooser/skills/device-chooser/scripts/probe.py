@@ -1,12 +1,15 @@
 """Facts about the machine this runs on, as one JSON line. device_chooser.py pipes this file to `python3 -` on every
 machine through hc, so it must stay a single file, standard library only, and must not write anything.
 
-argv[1]: JSON {"dir": folder the agent would work in, "decisions": path of the decisions file}
+argv[1]: JSON {"dir": folder the agent would work in, "decisions": path of the decisions file, "tools": more tools to look
+for, "config": path of the machines file, for its checksum}
 """
+import hashlib
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess as sp
 import sys
 import time
@@ -94,7 +97,12 @@ def main():
     spec = json.loads(sys.argv[1]) if len(sys.argv) > 1 else {}
     o = load_facts()
     o["disk_free_gb"] = shutil.disk_usage(os.path.expanduser("~")).free >> 30
-    o["tools"] = [t for t in TOOLS if shutil.which(t)]
+    o["tools"] = [t for t in dict.fromkeys([*TOOLS, *spec.get("tools", [])]) if shutil.which(t)]
+    o["hostname"] = socket.gethostname()
+    o["python"] = list(sys.version_info[:2])
+    if spec.get("config"):
+        text = rd(os.path.expanduser(spec["config"]))
+        o["config_sha"] = hashlib.sha256(text.encode()).hexdigest() if text else None
     o["dir"] = dir_facts(spec.get("dir") or "~")
     lines = rd(os.path.expanduser(spec["decisions"])).splitlines()[-500:] if spec.get("decisions") else []
     o["decisions"] = lines

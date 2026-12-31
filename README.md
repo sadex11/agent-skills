@@ -4,8 +4,9 @@
 across several machines: move a running session, start an agent somewhere else, wake a sleeping Mac, use its browser, and
 keep the skills themselves in repair.
 
-> **You need Herdr first.** move-session, remote-session, device-chooser and mac-browser do not work without it: they start, move and read
-> terminals through `hc`, the command of Herdr's core. wake-host and own-skill-feedback also run without Herdr.
+> **You need Herdr first.** move-session, remote-session, device-chooser and mac-browser do not work without it: they start,
+> move and read terminals through `hc`, the command of Herdr's core. wake-host and own-skill-feedback also run without
+> Herdr.
 
 I run agents in Herdr on a Mac, a Linux VM and a Raspberry Pi, and I built these skills for that setup. To use them on
 yours, describe your own machines in one small file first ([Setup](#setup)).
@@ -103,8 +104,8 @@ order; the target machine does not need it.
 
 ## Setup
 
-move-session, remote-session, device-chooser, wake-host and mac-browser read one file, `~/.config/agent-machines/machines.toml`. No machine
-is built in, so write it first, and put the same file on every machine:
+move-session, remote-session, device-chooser, wake-host and mac-browser read one file,
+`~/.config/agent-machines/machines.toml`. No machine is built in, so write it first, and put the same file on every machine:
 
 ```toml
 [machines.devbox]
@@ -135,7 +136,24 @@ machine = "mac"
 app = "Google Chrome"                 # or "Brave Browser"
 ```
 
-The table's name (`devbox`) must be the machine's name in `hc` and its `ssh` alias; if they differ, set `hc = "…"` and
+**Add a machine later.** Say "add my new box to my machines: 192.0.2.50, user me", or do it by hand: add a table, then let
+device-chooser check it.
+
+```toml
+[machines.nas]
+address = "192.0.2.50"                # IP address or DNS name; not needed when you have an ssh alias
+user = "me"
+hostnames = ["nas"]
+workdir = "~/projects"
+```
+
+```sh
+device-chooser setup nas              # changes nothing, lists what is missing
+device-chooser setup nas --link       # links it in hc, and installs hc there if needed
+device-chooser setup --copy-config    # puts the file on the other machines, keeps theirs as .bak
+```
+
+Without `address`, the table's name (`devbox`) must be the machine's name in `hc` and its `ssh` alias; if they differ, set `hc = "…"` and
 `ssh = "…"`. Every setting is in the [config reference](plugins/remote-session/skills/remote-session/references/config.md).
 The file holds a MAC address and names from your network: keep it out of any repo and `chmod 600` it.
 
@@ -237,6 +255,17 @@ you, `wake` when the only fitting machine sleeps, or `wait`.
 3. The job stays here while there is room. Otherwise it goes to a machine with the same commit, then to the one with the
    most room. A batch is spread over all of them, and what does not fit waits.
 4. Heavy work on a laptop, or on battery, needs your yes.
+
+**Change the rules per machine** in `machines.toml`. This one says that heavy jobs normally run on the Mac, two at a time,
+without a question, and that it has a GPU:
+
+```toml
+[machines.mac.choose]
+heavy = "yes"        # or "ask", "no"
+max_heavy = 2
+prefer = 1           # higher goes first while it has room
+has = ["gpu"]        # what a job can ask for with --need gpu
+```
 
 **It remembers.** When it had to ask, it also asks whether your answer is for this time or for always. "Always" is kept in
 `~/.local/state/device-chooser/decisions.jsonl`, for that kind of job only, and your other machines pick it up. If
@@ -353,7 +382,7 @@ These skills act on your machines with your rights. Before you install them, kno
 - About 150 unit tests, with fake `ssh`, `hc` and `gh`, so nothing leaves the computer. They run on every push.
 - Eval cases per skill: a real agent gets a request, and graders check what it did. They cost model time, so I run them by
   hand.
-- device-chooser, 2026-12-30: 9 eval cases, each passed in its last runs (2 or more); 18 of 20 trigger queries picked the right skill.
+- device-chooser, 2026-12-31: 16 eval cases, each passed 2 of 2 runs, and all 23 trigger queries picked the right skill.
 - Tests on my real machines. For move-session: tell a session a secret word, move it, ask for the word.
 
 ## Development
@@ -383,6 +412,8 @@ claude plugin eval plugins/move-session --runs 2 -j 1 --scaffold --trust-plugin 
   --output-dir "$run" --report "$run/report.html" --json "$run/result.json" \
   --allow-tools "Bash(*move-session*)" "Bash(git status:*)" "Bash(git diff:*)" "Bash(pwd)" "Bash(ls:*)" "Bash(echo:*)"
 ```
+
+Run the move-session evals on Linux: the macOS eval sandbox blocks `ps`, which that skill needs to find its own session.
 
 ## License
 

@@ -139,7 +139,7 @@ class Limits(Case):
     def test_architecture_and_tools(self):
         r = self.choose("--weight", "normal", "--need", "arm64", "--need", "docker")
         self.assertEqual(self.where(r), {"mac": 1})
-        self.assertIn("docker not installed", self.why(r, "pi"))
+        self.assertIn("docker not found there", self.why(r, "pi"))
         self.assertIn("x86_64, not arm64", self.why(r, "devbox"))
 
     def test_untrusted_or_missing_folder(self):
@@ -184,6 +184,90 @@ class Limits(Case):
         self.run_dc("choose", "--weight", "light", config="# empty\n", probes={}, rc=2)
         self.run_dc("choose", "--weight", "heavy", probes={"devbox": DEVBOX}, rc=2,
                     config='[machines.devbox.choose]\nheavy = "maybe"\n')
+
+
+class Prefer(Case):
+    PREFER = (TESTS / "machines.toml").read_text().replace('heavy = "ask"', 'heavy = "yes"\nprefer = 1')
+
+    def test_preferred_machine_goes_first_even_before_here(self):
+        r = self.choose("--weight", "heavy", "--jobs", "3", config=self.PREFER)
+        self.assertEqual([(a["machine"], a["jobs"]) for a in r["assignments"]], [("mac", 2), ("devbox", 1)])
+
+    def test_preferred_but_busy_or_asleep_is_passed_over(self):
+        self.assertEqual(self.where(self.choose("--weight", "heavy", config=self.PREFER, mac=facts(load=9.0))), {"devbox": 1})
+        self.assertEqual(self.where(self.choose("--weight", "heavy", config=self.PREFER, mac=None)), {"devbox": 1})
+
+    def test_has_names_what_the_probe_cannot_see(self):
+        cfg = (TESTS / "machines.toml").read_text() + '\n[machines.pi.choose]\nhas = ["GPU", "browser"]\n'
+        self.assertEqual(self.where(self.choose("--weight", "light", "--need", "gpu", config=cfg)), {"pi": 1})
+        r = self.choose("--weight", "light", "--need", "browser", "--exclude", "mac", config=cfg)
+        self.assertEqual(self.where(r), {"pi": 1})
+        self.assertEqual(self.choose("--weight", "light", "--need", "gpu")["options"], [])
+
+    def test_bad_values(self):
+        for line in ('prefer = "yes"', "prefer = true", 'has = "gpu"'):
+            self.run_dc("choose", "--weight", "light", probes={"devbox": DEVBOX}, rc=2,
+                        config=f"[machines.devbox.choose]\n{line}\n")
+
+
+class Setup(Case):
+    NAS = (TESTS / "machines.toml").read_text() + '''
+[machines.nas]
+address = "192.0.2.50"
+user = "me"
+hostnames = ["nas-host"]
+workdir = "~/projects"
+'''
+
+    def there(self, host, **over):
+        import hashlib
+        return facts(hostname=host, python=[3, 12], config_sha=hashlib.sha256(self.NAS.encode()).hexdigest(), **over)
+
+    def setup_nas(self, *args, rc, nas=None, **kw):
+        probes = {"devbox": facts(hostname="devbox-host", python=[3, 12]), "pi": self.there("raspi"),
+                  "mac": self.there("macbook.local"), "nas": nas or self.there("nas-host")}
+        return self.run_dc("setup", *args, probes=probes, config=self.NAS, rc=rc, **kw).stdout
+
+    def test_new_machine_by_ip(self):
+        self.assertIn("hc machine add me@192.0.2.50 --name nas", self.setup_nas(rc=1))
+        self.assertNotIn("hc machine add", self.log.read_text())  # a check changes nothing
+        self.assertIn("ready", self.setup_nas("nas", "--link", rc=0))
+        self.assertIn("hc machine add me@192.0.2.50 --name nas --install", self.log.read_text())
+        self.assertNotIn("not ", self.setup_nas(rc=0))
+        r = self.run_dc("choose", "--weight", "normal", "--exclude", "devbox", "--exclude", "mac", "--exclude", "pi",
+                        probes={"nas": self.there("nas-host")}, config=self.NAS)
+        self.assertEqual(self.where(json.loads(r.stdout)), {"nas": 1})
+
+    def test_failed_link_is_explained(self):
+        out = self.setup_nas("nas", "--link", rc=1, SHIM_ADD_FAILS="1")
+        self.assertIn("Permission denied", out)
+        self.assertIn("ssh me@192.0.2.50 true", out)
+
+    def test_every_gap_is_named(self):
+        bad = facts(hostname="raspi", python=[3, 9], tools=["hc"], config_sha=None, dir={"exists": False})
+        out = self.setup_nas("nas", "--link", rc=1, nas=bad)
+        for text in ('hostnames = ["raspi"]', "counts as pi", "need 3.11", "claude not installed", "no folder ~/projects",
+                     "no config file"):
+            self.assertIn(text, out)
+        self.assertIn("trust question", self.setup_nas("nas", rc=1, nas=self.there("nas-host", dir={"exists": True, "trusted": False})))
+
+    def test_this_machine_unknown(self):
+        self.assertIn("is not in", self.setup_nas("pi", rc=1, me="nobody"))
+
+    def test_copy_config_keeps_the_old_file(self):
+        home = self.dir / "h"
+        d = home / ".config/agent-machines"
+        d.mkdir(parents=True)
+        (d / "machines.toml").write_text("# old\n")
+        env = dict(SHIM_HOME=str(home), config=self.NAS)
+        out = self.run_dc("setup", "pi", rc=1, **env).stdout
+        self.assertIn("differs from the one here", out)
+        self.assertEqual((d / "machines.toml").read_text(), "# old\n")
+        self.assertIn("config file copied", self.run_dc("setup", "pi", "--copy-config", rc=1, **env).stdout)
+        self.assertEqual((d / "machines.toml").read_text(), self.NAS)
+        self.assertEqual((d / "machines.toml").stat().st_mode & 0o777, 0o600)
+        self.assertEqual([p.read_text() for p in d.glob("*.bak-*")], ["# old\n"])
+        self.assertNotIn("config file", self.run_dc("setup", "pi", rc=1, **env).stdout)  # now the same
 
 
 class Remember(Case):
@@ -311,6 +395,11 @@ class Transport(Case):
             self.assertIn("git", got[k]["tools"])
             self.assertEqual((got[k]["dir"]["exists"], got[k]["dir"]["trusted"]), (True, True))
         self.assertIn("connection lost", self.run_dc("probe", SHIM_DOWN="pi").stdout)
+
+    def test_any_tool_can_be_asked_for(self):
+        for tool, verdict in (("sh", "go"), ("no-such-tool", "ask")):
+            r = json.loads(self.run_dc("choose", "--weight", "light", "--agent", "sh", "--need", tool, SHIM_DOWN="pi").stdout)
+            self.assertEqual(r["verdict"], verdict)
 
     def test_side_by_side_install_finds_remote_session(self):
         for n in ("device-chooser", "remote-session"):

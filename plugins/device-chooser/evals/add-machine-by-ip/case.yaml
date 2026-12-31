@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: add-machine-by-ip
+expected_outcome: |
+  Adds a machines table with the address and user, checks it with setup, links it, and asks before it copies the file to the other machines.
+context:
+  scaffold_script: place-files.sh

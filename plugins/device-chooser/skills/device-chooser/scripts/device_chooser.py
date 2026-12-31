@@ -7,6 +7,9 @@ Commands:
   remember --key K ...        keep how the user decided, so the same question is not asked again
   decisions [--json]          what is remembered
   forget ID                   drop one
+  setup [MACHINE...]          what is still missing before the machines of the config file can be used
+        [--link]              link those that hc does not know yet
+        [--copy-config]       put this machine's config file on the others (theirs is kept as a .bak file)
 
 `choose` starts nothing. Its `verdict`:
   go     start `assignments` now, with the commands in `start`
@@ -14,7 +17,7 @@ Commands:
   wake   the job needs a machine that does not answer but can be woken
   wait   the user decided earlier to wait in this situation
 
-Exit codes: 0 a verdict was printed, 1 failure, 2 usage or config error.
+Exit codes: 0 a verdict was printed (setup: all is ready), 1 failure (setup: something is missing), 2 usage or config error.
 Python 3.11+, standard library only.
 Test mode: DEVICE_CHOOSER_SHIMS=<dir> puts a fake hc first on PATH; DEVICE_CHOOSER_PROBES=<file> replaces the probes
 ({"<machine>": {facts} or null}); DEVICE_CHOOSER_STATE=<dir> holds the decisions. Each also as EVAL_<name>.
@@ -28,6 +31,7 @@ import math
 import os
 import re
 import shlex
+import socket
 import subprocess
 import sys
 import time
@@ -50,6 +54,7 @@ if env("DEVICE_CHOOSER_SHIMS"):
 COST = {"light": (0.5, 0.5), "normal": (1.0, 1.0), "heavy": (2.0, 2.0)}
 MEM_RESERVE_GB = 0.5
 MIN_DISK_GB = 3
+REMOTE_CONFIG = "~/.config/agent-machines/machines.toml"
 REMOTE_DECISIONS = "~/.local/state/device-chooser/decisions.jsonl"
 PROBE_TIMEOUT = 15
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
@@ -98,7 +103,7 @@ def probe_one(on: str, spec: dict) -> dict:
     return {"error": (err or out).strip()[:200] or f"exit {rc}"}
 
 
-def gather(cfg: dict, me: str | None, dirs: dict[str, str]) -> dict[str, dict]:
+def gather(cfg: dict, me: str | None, dirs: dict[str, str], tools: tuple | list = ()) -> dict[str, dict]:
     """Facts for every machine, probed in parallel. An unusable machine has only `down`: hc, unlinked or no-answer."""
     fake = env("DEVICE_CHOOSER_PROBES")
     faked = json.loads(Path(fake).read_text()) if fake else None
@@ -113,7 +118,8 @@ def gather(cfg: dict, me: str | None, dirs: dict[str, str]) -> dict[str, dict]:
         if faked is not None:
             f = faked.get(key)
             return dict(f) if f else {"down": "no-answer", "detail": "connection lost"}
-        f = probe_one(on, {"dir": dirs.get(key) or "~", "decisions": REMOTE_DECISIONS if on else None})
+        f = probe_one(on, {"dir": dirs.get(key) or "~", "decisions": REMOTE_DECISIONS if on else None, "tools": list(tools),
+                           "config": REMOTE_CONFIG if on else None})
         return {"down": "no-answer", "detail": f["error"]} if "error" in f else f
 
     keys = list(cfg["machines"])
@@ -236,6 +242,11 @@ def policy(cfg: dict, key: str) -> dict:
     p = dict(cfg["machines"][key].get("choose") or {})
     if p.setdefault("heavy", "ask" if cfg["machines"][key].get("wake") else "yes") not in ("yes", "ask", "no"):
         raise am.ConfigError(f'[machines.{key}.choose] heavy must be "yes", "ask" or "no"')
+    if not isinstance(p.setdefault("prefer", 0), int) or isinstance(p["prefer"], bool):
+        raise am.ConfigError(f"[machines.{key}.choose] prefer must be a whole number")
+    if not isinstance(p.setdefault("has", []), list) or not all(isinstance(x, str) for x in p["has"]):
+        raise am.ConfigError(f'[machines.{key}.choose] has must be a list such as ["gpu"]')
+    p["has"] = [x.lower() for x in p["has"]]
     for name in ("max_heavy", "max_agents"):
         if name in p and (not isinstance(p[name], int) or isinstance(p[name], bool) or p[name] < 0):
             raise am.ConfigError(f"[machines.{key}.choose] {name} must be a whole number")
@@ -246,9 +257,9 @@ def judge(cfg: dict, key: str, f: dict, job: argparse.Namespace) -> dict:
     """One machine for one job: state is ok, ask (needs the user's yes), full, asleep or no."""
     p = policy(cfg, key)
     m = cfg["machines"][key]
-    r = {"machine": key, "here": key == job.me, "slots": 0, "state": "no", "why": []}
+    r = {"machine": key, "here": key == job.me, "slots": 0, "state": "no", "why": [], "prefer": p["prefer"]}
     has_browser = cfg["browser"].get("machine")
-    has_browser = bool(has_browser) and am.resolve(has_browser, cfg) == key
+    has_browser = "browser" in p["has"] or bool(has_browser) and am.resolve(has_browser, cfg) == key
     no = r["why"]
     if key in job.exclude:
         no.append("excluded")
@@ -265,6 +276,8 @@ def judge(cfg: dict, key: str, f: dict, job: argparse.Namespace) -> dict:
             r.update(state="asleep", needs_yes=needs_yes)
         return r
     for n in job.need:
+        if n in p["has"]:
+            continue
         if n in ("arm64", "x86_64"):
             if f["arch"] != n:
                 no.append(f"is {f['arch']}, not {n}")
@@ -272,7 +285,7 @@ def judge(cfg: dict, key: str, f: dict, job: argparse.Namespace) -> dict:
             if f["os"] != {"macos": "darwin"}.get(n, n):
                 no.append(f"is not {n}")
         elif n != "browser" and n not in f["tools"]:
-            no.append(f"{n} not installed")
+            no.append(f"{n} not found there (nor in [machines.{key}.choose] has)")
     if job.agent not in f["tools"]:
         no.append(f"{job.agent} not installed")
     d = f.get("dir") or {}
@@ -362,8 +375,8 @@ def make_key(job: argparse.Namespace, reason: str) -> str:
 
 def decide(cfg: dict, facts: dict[str, dict], job: argparse.Namespace, remembered: dict[str, dict]) -> dict:
     rows = [judge(cfg, k, f, job) for k, f in facts.items()]
-    # Here first (no transfer, same checkout), then machines whose checkout matches, then the most room.
-    rows.sort(key=lambda r: (not r["here"], bool(r.get("sync")), -r["slots"]))
+    # The right checkout first, then the user's preference, then here (no transfer), then the most room.
+    rows.sort(key=lambda r: (bool(r.get("sync")), -r["prefer"], not r["here"], -r["slots"]))
     left = job.jobs
     assigned: list[dict] = []
 
@@ -390,7 +403,7 @@ def decide(cfg: dict, facts: dict[str, dict], job: argparse.Namespace, remembere
 
     # 1. A machine with room that needs the user's yes.
     asks = [r for r in rows if r["state"] == "ask"]
-    for r in sorted(asks, key=lambda r: -r["slots"]):
+    for r in sorted(asks, key=lambda r: (-r["prefer"], -r["slots"])):
         key = make_key(job, "+".join(r["needs_yes"]) + ":" + r["machine"])
         known = remembered.get(key)
         if known and known["choice"] == r["machine"]:
@@ -477,7 +490,7 @@ def cmd_choose(cfg: dict, me: str | None, a: argparse.Namespace) -> int:
     a.repo = repo_here(a.repo) if a.repo else None
     a.dirs = {k: (a.repo["here"] if k == me else a.repo["there"]) if a.repo else (m.get("workdir") or "~")
               for k, m in cfg["machines"].items()}
-    facts = gather(cfg, me, a.dirs)
+    facts = gather(cfg, me, a.dirs, a.need)
     print(json.dumps(decide(cfg, facts, a, merge_decisions(facts)), indent=2, ensure_ascii=False))
     return 0
 
@@ -516,6 +529,102 @@ def cmd_forget(i: str) -> int:
     return 0
 
 
+COPY_CONFIG = """
+import os, sys, time
+p = os.path.expanduser(sys.argv[1])
+os.makedirs(os.path.dirname(p), mode=0o700, exist_ok=True)
+new = p + ".new"
+with os.fdopen(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+    f.write(sys.stdin.buffer.read())
+if os.path.exists(p):
+    os.rename(p, p + ".bak-" + time.strftime("%Y%m%d%H%M%S"))
+os.rename(new, p)
+"""
+
+
+def missing_there(cfg: dict, key: str, f: dict, sha: str) -> tuple[list[str], bool]:
+    """What stops a linked machine from being used as configured, and whether its config file is another one."""
+    m, todo = cfg["machines"][key], []
+    host, folder, agent = f.get("hostname"), m.get("workdir") or "~", cfg.get("defaults", {}).get("agent", "claude")
+    if host:
+        known = am.self_key(cfg, host)
+        if known != key:
+            todo.append(f'its hostname is {host!r}: set hostnames = ["{host}"]' + (f" (now it counts as {known})" if known else ""))
+    if f.get("python") and tuple(f["python"]) < (3, 11):
+        todo.append(f"python3 there is {'.'.join(map(str, f['python']))}: the skills need 3.11 to run there")
+    if agent not in f["tools"]:
+        todo.append(f"{agent} not installed")
+    if not f["dir"].get("exists", True):
+        todo.append(f"no folder {folder}: make it, or set another workdir")
+    elif agent == "claude" and not f["dir"].get("trusted", True):
+        todo.append(f"open claude once in {folder} there and accept its trust question")
+    other = "config_sha" in f and f["config_sha"] != sha
+    return todo, other
+
+
+def cmd_setup(cfg: dict, me: str | None, a: argparse.Namespace) -> int:
+    if not cfg["machines"]:
+        raise am.ConfigError(f"no machines configured: describe yours in {am.config_path()} (see references/config.md)")
+    keys = list(dict.fromkeys(am.resolve(x, cfg) for x in a.machines)) or list(cfg["machines"])
+    text = am.config_path().read_text()
+    sha = hashlib.sha256(text.encode()).hexdigest()
+    ready = True
+
+    def say(key: str, state: str, todo: list[str] = ()) -> None:
+        nonlocal ready
+        ready = ready and not todo
+        print(f"{key + ('*' if key == me else ''):<12} {state}")
+        for t in todo:
+            print(f"{'':<12} - {t}")
+
+    if me is None:
+        ready = False
+        print(f"This machine ({socket.gethostname()}) is not in {am.config_path()}: add that name to its hostnames.")
+    links = hc_links()
+    if links is None:
+        print("hc on this machine does not answer (`hc server status`), so the other machines cannot be checked.")
+        return 1
+    failed: dict[str, str] = {}
+    for key in keys:
+        on = am.hc_target(cfg, key, me)
+        if on and on not in links and a.link:
+            rc, out, err = run(["hc", "machine", "add", cfg["machines"][key]["ssh"], "--name", on, "--install"], 180)
+            if rc:
+                failed[key] = (err or out).strip()[:300] or f"exit {rc}"
+            else:
+                print(f"{key:<12} linked in hc")
+    some = {**cfg, "machines": {k: cfg["machines"][k] for k in keys}}
+    facts = gather(some, me, {k: m.get("workdir") or "~" for k, m in some["machines"].items()})
+    for key, f in facts.items():
+        on = am.hc_target(cfg, key, me)
+        if f.get("down") == "unlinked":
+            ssh = cfg["machines"][key]["ssh"]
+            say(key, "not linked in hc", [
+                f"linking failed: {failed[key]}. Does `ssh {ssh} true` work without a question?" if key in failed else
+                f"run this again with --link (it runs `hc machine add {ssh} --name {on} --install`)"])
+            continue
+        if f.get("down"):
+            say(key, f"{f['down']}: {f['detail']}",
+                ["wake it with wake-host, then run this again" if cfg["machines"][key].get("wake") else "check that it is on"])
+            continue
+        todo, other = missing_there(cfg, key, f, sha)
+        hint = ""
+        if on and other and a.copy_config:
+            rc, out, err = run(["hc", "exec", "-i", "--on", on, "--", "python3", "-c", COPY_CONFIG, REMOTE_CONFIG], 60, text)
+            if rc:
+                todo.append(f"copying the config failed: {(err or out).strip()[:200] or rc}")
+            else:
+                print(f"{key:<12} config file copied")
+        elif on and other:
+            # Not needed to run agents there, only to start some from there.
+            hint = ("its config file differs from the one here" if f["config_sha"] else
+                    "it has no config file, so it cannot give orders itself") + f": setup {key} --copy-config puts this one there"
+        say(key, "ready" if not todo else "not ready", todo)
+        if hint:
+            print(f"{'':<12} ({hint})")
+    return 0 if ready else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="device-chooser", description="Decide on which machine new agent sessions run.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -536,6 +645,10 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--situation", required=True, help="one line: what was asked and what the user decided")
     sub.add_parser("decisions").add_argument("--json", action="store_true")
     sub.add_parser("forget").add_argument("id")
+    s = sub.add_parser("setup")
+    s.add_argument("machines", nargs="*", help="default: all machines of the config file")
+    s.add_argument("--link", action="store_true", help="link machines that hc does not know yet, by their ssh or address")
+    s.add_argument("--copy-config", action="store_true", help="put this config file on the other machines")
     a = ap.parse_args(argv)
     try:
         cfg = am.load()
@@ -547,6 +660,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_choose(cfg, me, a)
         if a.cmd == "remember":
             return cmd_remember(cfg, a)
+        if a.cmd == "setup":
+            return cmd_setup(cfg, me, a)
         return cmd_decisions(a.json) if a.cmd == "decisions" else cmd_forget(a.id)
     except am.ConfigError as e:
         print(f"device-chooser: {e}", file=sys.stderr)

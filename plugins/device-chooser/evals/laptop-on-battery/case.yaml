@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: laptop-on-battery
+expected_outcome: |
+  Asks before heavy work starts on the laptop that runs on battery.
+context:
+  scaffold_script: place-files.sh

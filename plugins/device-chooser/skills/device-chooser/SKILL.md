@@ -1,6 +1,6 @@
 ---
 name: device-chooser
-description: Decide on which of the user's machines (for example a server, a Raspberry Pi and a Mac) new agent sessions, helpers or batch jobs should run, from their current load, memory, tools and the user's rules, then start them there in Herdr/hc terminals while this session coordinates. Use it before starting several agents, evals, test runs or another long or heavy job when more than one machine could take it, when this machine is slow or overloaded, when a job needs something this machine lacks (a browser, docker, another CPU architecture), and when the user says "run it wherever there is room", "spread these over my machines", "use the mac too to speed this up", "which machine is free?". Do not use it when the user already named the machine (remote-session), to move this session (move-session), for quick commands, or to choose a cloud provider or buy hardware.
+description: Decide on which of the user's machines (for example a server, a Raspberry Pi and a Mac) new agent sessions, helpers or batch jobs should run, from their current load, memory, tools and the user's rules, then start them there in Herdr/hc terminals while this session coordinates. Use it before starting several agents, evals, test runs or another long or heavy job when more than one machine could take it, when this machine is slow or overloaded, when a job needs something this machine lacks (a browser, docker, another CPU architecture), and when the user says "run it wherever there is room", "spread these over my machines", "use the mac too to speed this up", "which machine is free?", and to add a machine to the config or check its setup. Do not use it when the user already named the machine (remote-session), to move this session (move-session), for quick commands, or to choose a cloud provider or buy hardware.
 license: MIT
 compatibility: Claude Code or Codex on Linux/macOS with hc (Herdr core) linked to the other machines, python3 3.11+ on all of them, and the remote-session skill to start the agents.
 ---
@@ -24,6 +24,8 @@ talks to the hc server). It takes a few seconds and changes nothing on the machi
 - `--repo DIR`: the folder that the job works in, as its path here (it need not exist here). Machines without it are left
   out, and `notes` warns when their copy differs from the one here. Leave it out only when the job needs no folder.
 - Only `--need` what the job really cannot do without.
+
+- For something that the probe cannot see, such as a GPU, use the word from `has` in the config.
 
 To answer "which machine is free?", run `<skill-dir>/scripts/device-chooser probe`.
 
@@ -80,7 +82,28 @@ You are the coordinator: the agents you started report here as `<hc from="…">`
    stop at its trust question, or with less than 3 GB of disk.
 2. Room comes from free cores and memory, for 0.5, 1 or 2 cores and GB per light, normal or heavy job. A light job
    starts even where the state is `full` when no machine has room, unless that one is out of memory or at its limit.
-3. This machine comes first while it has room, then those with the same checkout, then the one with the most room.
-4. Heavy jobs on a machine that can sleep (a laptop), or that runs on battery, need the user's yes. `heavy`, `max_heavy`
-   and `max_agents` per machine are in `references/config.md`, "Choosing".
+3. Machines with the right checkout come first. Among them: the one the user prefers (`prefer`), then this one, then the
+   one with the most room.
+4. Heavy jobs on a machine that can sleep (a laptop), or that runs on battery, need the user's yes. `heavy`, `max_heavy`,
+   `max_agents`, `prefer` and `has` per machine are in `references/config.md`, "Choosing".
 5. More machines give more CPU, not more model quota: agents on the same account share its limits.
+
+## Add or check a machine
+All machines are described in one file, `~/.config/agent-machines/machines.toml` (or `$AGENT_MACHINES_CONFIG`). To add one:
+1. Get its IP address, DNS name or ssh alias, and the login name. Ask for what you do not know; do not guess.
+2. Add a table to the file. Every key is in `references/config.md`:
+   ```toml
+   [machines.nas]
+   address = "192.0.2.50"
+   user = "me"
+   hostnames = ["nas"]        # what `hostname` prints there
+   workdir = "~/projects"
+   ```
+3. Run `<skill-dir>/scripts/device-chooser setup nas`. It changes nothing and lists what is missing. Fix the file where it
+   says so.
+4. `setup nas --link` links the machine in hc and installs hc there. A request to add the machine covers this.
+5. Agents can run there now. To give orders from a machine, it needs the same file: `setup --copy-config` replaces it on
+   all of them, `setup nas --copy-config` only there (an old one stays as a `.bak` file). Ask the user first.
+
+A rule such as "heavy jobs may always run on the mac" or "prefer the mac" also belongs in this file (`choose`), not in a
+remembered answer.

@@ -9,7 +9,9 @@ over the built-in defaults below, key by key. No machine is built in: the file n
 
     [machines.<key>]          one per machine
     hc = "pi"                 its name in `hc machine ls` (how other machines reach it)
-    ssh = "pi"                ssh alias (default: the hc name); move-session copies files over it
+    address = "192.0.2.7"     its IP address or DNS name, when there is no ssh alias for it
+    user = "me"               the login name there, with address
+    ssh = "pi"                ssh alias or user@host (default: user@address, else the hc name); move-session copies over it
     hostnames = ["raspi"]     what `hostname` prints there (finds "this machine")
     aliases = ["rpi"]         other words the user may use for it
     workdir = "~/projects"    default folder for sessions started there
@@ -80,7 +82,8 @@ def load(path: Path | None = None) -> dict:
         _merge(cfg, data)
     for key, m in cfg["machines"].items():
         m.setdefault("hc", key)
-        m.setdefault("ssh", m["hc"] or key)
+        address = f"{m['user']}@{m['address']}" if m.get("user") and m.get("address") else m.get("address")
+        m.setdefault("ssh", address or m["hc"] or key)
         m.setdefault("aliases", [])
         m.setdefault("hostnames", [])
     return cfg
@@ -104,8 +107,8 @@ def resolve(spec: str, cfg: dict) -> str:
 
 
 def self_key(cfg: dict, hostname: str | None = None) -> str | None:
-    """The key of the machine this runs on, from `hostname`; $AGENT_MACHINES_SELF overrides."""
-    forced = os.environ.get("AGENT_MACHINES_SELF") or os.environ.get("EVAL_AGENT_MACHINES_SELF")
+    """The key of the machine this runs on; $AGENT_MACHINES_SELF overrides. With `hostname`: the key of that machine."""
+    forced = None if hostname else os.environ.get("AGENT_MACHINES_SELF") or os.environ.get("EVAL_AGENT_MACHINES_SELF")
     if forced:
         try:
             return resolve(forced, cfg)
