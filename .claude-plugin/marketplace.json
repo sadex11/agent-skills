@@ -3,7 +3,7 @@
   "owner": {
     "name": "sadex11"
   },
-  "description": "Agent skills for working across several machines",
+  "description": "Skills for Herdr: Claude Code and Codex agents that work across several machines",
   "plugins": [
     {
       "name": "move-session",
