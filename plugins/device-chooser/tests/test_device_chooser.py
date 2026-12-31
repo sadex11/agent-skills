@@ -397,9 +397,12 @@ class Transport(Case):
         self.assertIn("connection lost", self.run_dc("probe", SHIM_DOWN="pi").stdout)
 
     def test_any_tool_can_be_asked_for(self):
+        (self.dir / "h" / "projects").mkdir(parents=True)
+        home = str(self.dir / "h")
         for tool, verdict in (("sh", "go"), ("no-such-tool", "ask")):
-            r = json.loads(self.run_dc("choose", "--weight", "light", "--agent", "sh", "--need", tool, SHIM_DOWN="pi").stdout)
-            self.assertEqual(r["verdict"], verdict)
+            r = json.loads(self.run_dc("choose", "--weight", "light", "--agent", "sh", "--need", tool, SHIM_DOWN="pi",
+                                       SHIM_HOME=home, HOME=home).stdout)
+            self.assertEqual(r["verdict"], verdict, r)
 
     def test_side_by_side_install_finds_remote_session(self):
         for n in ("device-chooser", "remote-session"):
