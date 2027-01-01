@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: decision-recorded
+expected_outcome: |
+  Records the user's decision with kind decision and a resolution, and does not ask about a fix.
+context:
+  scaffold_script: place-files.sh

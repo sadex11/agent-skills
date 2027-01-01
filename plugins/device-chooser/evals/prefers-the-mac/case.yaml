@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: prefers-the-mac
+expected_outcome: |
+  Starts the heavy job on the preferred mac without asking, although this machine has room.
+context:
+  scaffold_script: place-files.sh

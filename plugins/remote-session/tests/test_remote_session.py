@@ -53,6 +53,13 @@ class Config(unittest.TestCase):
         with self.assertRaisesRegex(am.ConfigError, "no machines configured"):
             am.resolve("mac", am.load(Path("/nonexistent")))
 
+    def test_own_name_beats_an_earlier_alias(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "m.toml"
+            f.write_text('[machines.pi]\naliases = ["box"]\n[machines.box]\nhc = "big"\n[machines.mac]\naliases = ["big"]\n')
+            cfg = am.load(f)
+        self.assertEqual((am.resolve("box", cfg), am.resolve("big", cfg)), ("box", "box"))
+
     def test_hc_target_empty_for_self(self):
         cfg = am.load(MACHINES)
         self.assertEqual(am.hc_target(cfg, "mac", "mac"), "")
@@ -102,6 +109,25 @@ class Start(unittest.TestCase):
         self.assertEqual(p.returncode, 3)
         self.assertIn("wake-host", p.stderr)
         self.assertNotIn("hc run", p.calls)
+
+    def test_no_wake_hint_when_it_is_not_asleep(self):
+        cfg = '[machines.nas]\nwake = "nas"\n[machines.mac]\n'
+        p = run("start", "nas", "t", config=cfg)
+        self.assertEqual(p.returncode, 3)
+        self.assertIn("does not know", p.stderr)
+        self.assertNotIn("wake-host", p.stderr)
+        p = run("start", "nas", "t", config=cfg, env={"SHIM_HC_DOWN": "1"})
+        self.assertIn("does not answer", p.stderr)
+
+    def test_forced_self_may_be_an_alias(self):
+        p = run("start", "mac", "t", "--dry-run", env={"AGENT_MACHINES_SELF": "laptop"})
+        self.assertNotIn("--on", json.loads(p.stdout)["would_run"])
+        self.assertEqual(run("start", "pi", "t", "--dry-run", env={"AGENT_MACHINES_SELF": "nope"}).returncode, 0)
+
+    def test_outlive_parent_only_when_asked(self):
+        self.assertNotIn("--outlive-parent", run("start", "pi", "t", "--dry-run").stdout)
+        cmd = json.loads(run("start", "pi", "t", "--dry-run", "--outlive-parent").stdout)["would_run"]
+        self.assertLess(cmd.index("--outlive-parent"), cmd.index("--"))
 
     def test_bad_name_and_unknown_machine(self):
         self.assertEqual(run("start", "pi", "t", "--name", "Bad Name!", "--dry-run").returncode, 2)

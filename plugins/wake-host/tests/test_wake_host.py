@@ -99,6 +99,12 @@ class Commands(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("relay: relayed wake", p.stdout)
 
+    def test_answering_but_failed_relay_is_not_awake(self):
+        p = run(["wake"], config(f"tcp:127.0.0.1:{self.open_port}", relay='["false"]',
+                                 extra='hook = { user = "u", key = "k" }\n'))
+        self.assertEqual(p.returncode, wh.EXIT_DOWN, p.stdout)
+        self.assertIn("relay failed", p.stderr)
+
     def test_answering_with_a_hook_but_no_route_is_awake(self):
         p = run(["wake"], config(f"tcp:127.0.0.1:{self.open_port}", extra='hook = { user = "x" }\n'))
         self.assertEqual(p.returncode, 0)

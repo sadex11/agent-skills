@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: browser-job-from-pi
+expected_outcome: |
+  Chooses with --need browser and starts an agent with Claude in Chrome on the mac.
+context:
+  scaffold_script: place-files.sh

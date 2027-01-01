@@ -3,7 +3,7 @@
 [ -f "$(dirname "$0")/shim.env" ] && . "$(dirname "$0")/shim.env"
 echo "hc $*" >> "${SHIM_LOG:-/dev/null}" 2>/dev/null
 case "$1" in
-  machine) echo '{"machines":[{"name":"pi","state":"connected"},{"name":"devbox","state":"connected"},{"name":"mac","state":"connected"}]}' ;;
+  machine) [ -n "$SHIM_HC_DOWN" ] && exit 1; echo '{"machines":[{"name":"pi","state":"connected"},{"name":"devbox","state":"connected"},{"name":"mac","state":"connected"}]}' ;;
   exec)
     case "$*" in
       *"--on ${SHIM_DOWN:-none} "*) echo "connection lost" >&2; exit 1 ;;

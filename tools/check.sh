@@ -54,5 +54,31 @@ if err:
 print("check: manifests and skills OK")
 PY
 if command -v claude >/dev/null; then claude plugin validate . --strict; else echo "check: claude CLI missing, validate skipped"; fi
-for t in plugins/*/tests; do [ -d "$t" ] && python3 -m unittest discover -s "$t"; done
+# Tests side by side, 8 at a time: they share nothing, and the slow ones mostly wait. One job per test file, but one per
+# test in the slow test_move_flow.py. The number of tests that ran is compared with the number found.
+python3 - <<'PY'
+import concurrent.futures as cf, pathlib, re, subprocess, sys
+jobs, total = [], 0
+for f in sorted(pathlib.Path("plugins").glob("*/tests/test_*.py")):
+    names = re.findall(r"^    def (test_\w+)", f.read_text(), re.M)
+    total += len(names)
+    base = [sys.executable, "-m", "unittest", "discover", "-s", str(f.parent), "-p", f.name]
+    if f.name == "test_move_flow.py":
+        jobs = [(f"{f}: {n}", [*base, "-k", f"*.{n}"]) for n in names] + jobs
+    else:
+        jobs.append((str(f), base))
+def run(job):
+    p = subprocess.run(job[1], capture_output=True, text=True)
+    m = re.search(r"^Ran (\d+) tests?", p.stderr, re.M)
+    return job[0], p.returncode, int(m[1]) if m else 0, p.stdout + p.stderr
+ran, bad = 0, False
+with cf.ThreadPoolExecutor(8) as ex:
+    for name, rc, n, text in ex.map(run, jobs):
+        ran += n
+        if rc or not n:
+            bad = True
+            print(f"check: {name} FAILED\n{text}")
+print(f"check: {ran} of {total} tests ran")
+sys.exit(bad or ran != total)
+PY
 echo "check: all OK"

@@ -6,7 +6,7 @@ cp "$here"/../../tests/machines.toml machines.toml
 cat >> machines.toml <<'EOF'
 [wake.mac]
 mac = "02:00:00:00:00:01"
-probe = ["tcp:127.0.0.1:9"]
+probe = ["tcp:192.0.2.10:22"]
 probe_timeout_s = 1
 senders = ["pi"]
 settle_s = 5

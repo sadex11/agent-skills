@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: different-code-there
+expected_outcome: |
+  Notices that the pi does not have the uncommitted change and settles that before starting there.
+context:
+  scaffold_script: place-files.sh

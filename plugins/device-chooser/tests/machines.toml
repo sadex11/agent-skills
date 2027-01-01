@@ -1,0 +1,23 @@
+# The made-up machines of the tests and evals. No real host has these hostnames.
+[machines.pi]
+hostnames = ["raspi"]
+aliases = ["raspberry", "rpi"]
+workdir = "~/projects"
+
+[machines.devbox]
+hostnames = ["devbox-host"]
+aliases = ["dev", "vm"]
+workdir = "~/projects"
+
+[machines.mac]
+hostnames = ["macbook", "macbook.local"]
+aliases = ["macbook", "laptop"]
+workdir = "~/projects"
+wake = "mac"
+
+[machines.mac.choose]
+heavy = "ask"
+max_heavy = 2
+
+[browser]
+machine = "mac"

@@ -57,6 +57,27 @@ class Ledger(unittest.TestCase):
         self.assertIn("Recurred", self.db()[0]["comments"][-1])
         self.assertEqual(self.record(sig="another defect")["issue"], 2)
 
+    def test_decision_keeps_situation_and_answer(self):
+        args = ("record", "--skill", "device-chooser", "--signature", "evals|heavy|-|all-busy", "--summary", "All were busy.",
+                "--version", "1", "--kind", "decision")
+        self.fb(*args, "--resolution", "wait for the VM")
+        issue = self.db()[0]
+        self.assertIn("kind:decision", issue["labels"])
+        self.assertIn("## Situation\nAll were busy.", issue["body"])
+        self.assertIn("## How the user decided\nwait for the VM", issue["body"])
+        self.fb(*args, "--resolution", "use the pi")
+        self.assertIn("use the pi", self.db()[0]["comments"][-1])
+        with self.assertRaises(AssertionError):
+            self.fb(*args)
+
+    def test_more_secret_shapes(self):
+        for text, secret in (("Authorization: Bearer abcdef123456", "abcdef123456"), ('{"token": "xyz987"}', "xyz987"),
+                             ("postgres://app:hunter2@db/x", "hunter2"), ("token: Bearer abcdef123456", "abcdef123456"),
+                             ("password=hunter2", "hunter2")):
+            self.assertNotIn(secret, fb.redact(text), text)
+        self.record(sig="fails with token=abc123xyz")
+        self.assertNotIn("abc123xyz", self.db()[0]["title"])
+
     def test_dedup_without_cache_uses_rest_list(self):
         self.record()
         (Path(self.tmp.name) / "cache" / "keys.json").unlink()

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: machine-lost-at-start
+expected_outcome: |
+  The chosen machine is gone when the agent starts: chooses again without it and uses another one.
+context:
+  scaffold_script: place-files.sh

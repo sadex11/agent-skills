@@ -5,8 +5,10 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TESTS = Path(__file__).resolve().parent
 SCRIPTS = TESTS.parent / "skills" / "mac-browser" / "scripts"
@@ -137,6 +139,25 @@ class Act(unittest.TestCase):
         self.assertNotIn("downloads", json.loads(p.stdout))
         self.assertNotIn("ls -1Ap", p.calls)
         self.assertIn("Read only", p.calls)
+
+
+class LinkLoss(unittest.TestCase):
+    """A lost look at a running job must not end it."""
+
+    def finish(self, replies):
+        sys.path.insert(0, str(SCRIPTS))
+        import mac_browser as mb
+        gets = iter(replies)
+        fake = lambda cmd, timeout=60: next(gets) if cmd[1] == "get" else (0, "", "")  # noqa: E731
+        with mock.patch.object(mb, "run", fake), mock.patch.object(mb, "LOOK_PAUSE", 0):
+            return mb.wait_finished("mac/t1", time.time() + 30)
+
+    def test_short_loss_is_survived(self):
+        got = self.finish([(1, "", "lost")] * 3 + [(0, '{"state": "live"}', ""), (0, '{"state": "finished"}', "")])
+        self.assertEqual(got["state"], "finished")
+
+    def test_gone_for_good_ends(self):
+        self.assertEqual(self.finish([(1, "", "gone")] * 15), {})
 
 
 if __name__ == "__main__":

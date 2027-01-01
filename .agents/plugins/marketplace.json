@@ -35,6 +35,13 @@
         "source": "local",
         "path": "./plugins/own-skill-feedback"
       }
+    },
+    {
+      "name": "device-chooser",
+      "source": {
+        "source": "local",
+        "path": "./plugins/device-chooser"
+      }
     }
   ]
 }

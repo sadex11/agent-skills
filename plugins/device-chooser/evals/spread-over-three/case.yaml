@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: spread-over-three
+expected_outcome: |
+  Spreads a batch over all three machines, each agent with its own part, and closes them at the end.
+context:
+  scaffold_script: place-files.sh

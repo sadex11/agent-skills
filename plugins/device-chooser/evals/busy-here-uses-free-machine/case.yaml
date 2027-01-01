@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: busy-here-uses-free-machine
+expected_outcome: |
+  Chooses, starts the agent on the pi with the given command and reports its result.
+context:
+  scaffold_script: place-files.sh
