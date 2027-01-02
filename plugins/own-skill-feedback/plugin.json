@@ -1,6 +1,6 @@
 {
   "name": "own-skill-feedback",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Record problems with your own skills as GitHub issues and ask whether to fix them now or later",
   "author": {
     "name": "sadex11"

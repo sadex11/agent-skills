@@ -19,14 +19,17 @@ decision (no defect: the skill left a choice to the user; --resolution says how 
 Repo: $AGENT_SKILLS_FEEDBACK_REPO, else `repo` in ~/.config/agent-skills-feedback/config.toml. There is no default.
 Checkout: $AGENT_SKILLS_FEEDBACK_CHECKOUT, else `checkout` in that file. Writes go through the `gh` login (GH_TOKEN / GITHUB_TOKEN are removed from its
 environment on purpose, so a read-only token in the environment is never used for them).
+Privacy: gh() masks secrets, this computer's name, IP and email addresses and home folders in everything it sends.
 Test mode: AGENT_SKILLS_FEEDBACK_SHIMS=<dir> puts a fake gh first on PATH.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
+import platform
 import re
 import socket
 import subprocess
@@ -57,6 +60,18 @@ SECRET_PATTERNS = [
      r"\1\2<redacted>"),
     (re.compile(r"\b([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}\b"), "<mac-address>"),
 ]
+PRIVATE_PATTERNS = [
+    (re.compile(r"""(?:/Users|(?<![\w.-])/home)/(?!Shared\b|linuxbrew\b)[^/\s"'`<>:,;()\[\]{}|\\]+"""), "~"),
+    (re.compile(r"(?<=/)-(?:Users|home)-[^-/\s]+"), "~"),  # ~/.claude/projects/-Users-<name>-...
+    # Kept: git@host:owner/repo and the example domains.
+    (re.compile(r"(?i)(?<![\w.+%-])(?!git@)[\w.+%-]+@(?!(?:[a-z0-9-]+\.)*example\.(?:com|org|net|invalid)\b)"
+                r"(?:[a-z0-9-]+\.)+[a-z]{2,}\b"), "<email>"),
+    (re.compile(r"(?i)(?<![\w.-])(?:[a-z0-9_-]+\.)+ts\.net\b"), "<host>"),  # tailnet names
+]
+IPV6 = re.compile(r"(?<![\w:])\w*(?::\w*){2,}(?:(?:\.\d+){3})?")
+IPV4 = re.compile(r"(?<![\d.])(?<!\bv)\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)")
+DOC_NETS = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "2001:db8::/32")]
+SENT_TEXT = ("--title", "--label", "--add-label", "--description", "create")  # the gh argument after these is text we send
 
 
 # ---------------------------------------------------------------- config and helpers
@@ -87,10 +102,51 @@ def checkout() -> str | None:
     return None
 
 
-def redact(text: str) -> str:
-    for pat, rep in SECRET_PATTERNS:
-        text = pat.sub(rep, text or "")
+def _mask_ip(text: str) -> str:
+    """The text if it is no IP address, or one that tells nothing (loopback, documentation range); else <ip>."""
+    try:
+        ip = ipaddress.ip_address(text)
+    except ValueError:
+        return text
+    return text if ip.is_loopback or ip.is_unspecified or any(ip in net for net in DOC_NETS) else "<ip>"
+
+
+def _mask_ipv6(m: re.Match) -> str:
+    """A token with two or more colons: an address, perhaps as `word:<address>` or with a colon after it."""
+    token = m[0]
+    tail = ":" if token.endswith(":") and not token.endswith("::") else ""
+    token = token[:len(token) - len(tail)]
+    try:
+        ipaddress.ip_address(token)
+    except ValueError:
+        word, _, rest = token.partition(":")
+        return f"{word}:{_mask_ip(rest)}{tail}"
+    return _mask_ip(token) + tail
+
+
+def _mask_host(text: str) -> str:
+    full = socket.gethostname()
+    for name in (full, full.split(".")[0]):
+        if not name or name.lower().startswith("localhost"):
+            continue
+        # A plain word counts only on its own: on a computer named `mac`, the skill mac-browser keeps its name.
+        edge = "A-Za-z0-9" if re.search(r"[-\d]", name) else r"\w-"
+        text = re.sub(rf"(?i)(?<![{edge}]){re.escape(name)}(?:\.(?:local|lan|home|internal))?(?![{edge}])", "<host>", text)
     return text
+
+
+def redact(text: str) -> str:
+    """Mask secrets and what identifies the user or their computers. Masking twice changes nothing more."""
+    text = IPV6.sub(_mask_ipv6, text or "")  # before the MAC address pattern, which matches inside an IPv6 address
+    for pat, rep in SECRET_PATTERNS:
+        text = pat.sub(rep, text)
+    home = str(Path.home())
+    if len(home) > 1:
+        text = re.sub(rf"{re.escape(home)}(?![\w.-])", "~", text)
+    for pat, rep in PRIVATE_PATTERNS:
+        text = pat.sub(rep, text)
+    text = IPV4.sub(lambda m: _mask_ip(m[0]), _mask_host(text))
+    return re.sub(r"(?<![\w.+-])[\w.+-]+@(?=<(?:host|ip)>)", "<user>@", text)
 
 
 def normalise(sig: str) -> str:
@@ -103,6 +159,9 @@ def key_of(skill: str, sig: str) -> str:
 
 def gh(args: list[str], input_text: str | None = None, timeout: int = 60) -> tuple[int, str, str]:
     env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
+    # The last point before GitHub: whatever a command forgot to mask is masked here.
+    args = [redact(a) if i and args[i - 1] in SENT_TEXT else a for i, a in enumerate(args)]
+    input_text = redact(input_text) if input_text else input_text
     try:
         p = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=timeout, input=input_text, env=env)
         return p.returncode, p.stdout, p.stderr
@@ -211,10 +270,11 @@ def cmd_record(a) -> int:
     if (a.kind == "decision") != bool(a.resolution):
         print("own-skill-feedback: --resolution goes with --kind decision, and that kind needs it", file=sys.stderr)
         return 2
-    skill = a.skill.split(":")[-1].strip()
-    key = key_of(skill, a.signature)
+    skill = redact(a.skill.split(":")[-1].strip())
+    signature = redact(a.signature.strip())
+    key = key_of(skill, signature)  # of the masked text: the key is public, and a hash of an address can be guessed
     version = a.version or installed_version(skill) or "unknown"
-    host = socket.gethostname().split(".")[0]
+    system = f"{platform.system()}/{platform.machine()}"
     when = time.strftime("%Y-%m-%d %H:%M %Z")
     summary, evidence, suggestion = redact(a.summary), redact(a.evidence or ""), redact(a.suggestion or "")
     decided = f"\n## How the user decided\n{redact(a.resolution)}\n" if a.resolution else ""
@@ -223,7 +283,7 @@ def cmd_record(a) -> int:
         n = str(existing["number"])
         reopened = existing["state"].upper() == "CLOSED"
         head = "Recurred after it was closed" if reopened else "Seen again"
-        body = f"**{head}** {when} on {host}, version {version}.\n\n{summary}\n{decided}"
+        body = f"**{head}** {when} on {system}, version {version}.\n\n{summary}\n{decided}"
         if evidence:
             body += f"\n<details><summary>Evidence</summary>\n\n```\n{evidence[:6000]}\n```\n</details>\n"
         if reopened:
@@ -231,8 +291,8 @@ def cmd_record(a) -> int:
         gh_ok(["issue", "comment", n, "--repo", repo(), "--body-file", "-"], body)
         return out({"action": "reopened" if reopened else "commented", "issue": int(n), "url": existing["url"],
                     "key": key})
-    title = f"[{skill}] {a.kind}: {redact(a.signature.strip())[:90]}"
-    body = (f"**Skill:** `{skill}` (version {version})\n**Kind:** {a.kind}\n**Seen:** {when} on {host}\n\n"
+    title = f"[{skill}] {a.kind}: {signature[:90]}"
+    body = (f"**Skill:** `{skill}` (version {version})\n**Kind:** {a.kind}\n**Seen:** {when} on {system}\n\n"
             f"## {'Situation' if decided else 'What happened'}\n{summary}\n{decided}")
     if evidence:
         body += f"\n## Evidence\n```\n{evidence[:6000]}\n```\n"

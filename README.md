@@ -350,9 +350,10 @@ checkout = "~/src/your-skills"        # where fixes are made
 marketplace = "your-marketplace"      # the Claude Code marketplace whose skills are yours
 ```
 
-**Limits:** it masks common token formats, but an issue says what went wrong in your session. If the repo is public, so is
-the issue; point `repo` at a private one to keep them to yourself. The hook exists only in Claude Code, and only for the
-plugin install.
+**Limits:** it masks common token formats, this computer's name, IP and email addresses and home folders, and records only
+the system (such as `Linux/aarch64`). It does not know the names of your other machines or projects, and an issue says what
+went wrong in your session. If the repo is public, so is the issue; point `repo` at a private one to keep them to yourself.
+The hook exists only in Claude Code, and only for the plugin install.
 
 Found a problem in one of the skills here? Please [open an issue](https://github.com/sadex11/agent-skills/issues).
 
