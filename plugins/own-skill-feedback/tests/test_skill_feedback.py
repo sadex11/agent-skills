@@ -1,4 +1,7 @@
 """Shim tests for own-skill-feedback (fake gh, no GitHub). Run: python3 -m unittest discover -s plugins/own-skill-feedback/tests"""
+import contextlib
+import io
+import ipaddress
 import json
 import os
 import subprocess
@@ -6,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TESTS = Path(__file__).resolve().parent
 PLUGIN = TESTS.parent
@@ -124,6 +128,110 @@ class Ledger(unittest.TestCase):
         self.assertNotIn("abc123", t)
         self.assertNotIn("ghp_", t)
         self.assertIn("<mac-address>", t)
+
+
+# Built here, so that no private address, tailnet name or real-looking email stands in this public repo.
+LAN4, TAILNET4 = str(ipaddress.ip_address(0x0A010203)), str(ipaddress.ip_address(0x64400102))
+LAN6 = str(ipaddress.ip_address((0xFD00 << 112) + (0xAB << 64) + 0x15))
+FULL6 = ":".join(("fd00", "1", "aa", "bb", "cc", "dd", "ee", "ff"))  # its end looks like a MAC address
+TAILNET = "raspi.tail0000." + "ts" + ".net"
+EMAIL = "jane.doe" + "@" + "corp.test"
+
+
+class Privacy(unittest.TestCase):
+    def setUp(self):
+        self.host = self.patch(fb.socket, "gethostname", "zephyr-7.local")
+        self.patch(fb.Path, "home", Path("/srv/people/jane"))
+
+    def patch(self, *args):
+        p = mock.patch.object(*args[:2], return_value=args[2])
+        self.addCleanup(p.stop)
+        return p.start()
+
+    def check(self, *pairs):
+        for text, want in pairs:
+            with self.subTest(text):
+                self.assertEqual(fb.redact(text), want)
+                self.assertEqual(fb.redact(want), want)  # fields are masked, then the whole body again
+
+    def test_host_names(self):
+        self.check(("on zephyr-7: no", "on <host>: no"), ("ssh me" + "@ZEPHYR-7.local", "ssh <email>"),
+                   ("me@zephyr-7:~/x", "<user>@<host>:~/x"), ("log-zephyr-7_old", "log-<host>_old"),
+                   (f"ssh {TAILNET} hangs", "ssh <host> hangs"))
+
+    def test_host_name_that_is_a_plain_word(self):
+        self.host.return_value = "mac"
+        self.check(("mac-browser on mac, macOS", "mac-browser on <host>, macOS"))
+        self.host.return_value = "localhost"
+        self.check(("localhost:22", "localhost:22"))
+
+    def test_ip_addresses(self):
+        self.check((f"to {LAN4}:22, {TAILNET4}.", "to <ip>:22, <ip>."), (f"{LAN4}/24", "<ip>/24"),
+                   (f"me@{LAN4}", "<user>@<ip>"), (f"[{LAN6}]:22", "[<ip>]:22"), (f"ip:{LAN6}", "ip:<ip>"),
+                   (f"{LAN6}: refused", "<ip>: refused"), (FULL6, "<ip>"), (f"::ffff:{LAN4}", "<ip>"),
+                   (f"{LAN6}%en0", "<ip>%en0"))
+
+    def test_email_addresses(self):
+        self.check((f"From: <{EMAIL}>", "From: <<email>>"), (f"mail {EMAIL}.", "mail <email>."))
+
+    def test_home_folders(self):
+        self.check(("/Users/tester/app/x.py:3", "~/app/x.py:3"), ("pi:/home/tester/app", "pi:~/app"),
+                   ('"/home/tester"', '"~"'), ("/srv/people/jane/app", "~/app"),
+                   ("~/.claude/projects/-Users-tester-app/1.jsonl", "~/.claude/projects/~-app/1.jsonl"))
+
+    def test_useful_text_survives(self):
+        for text in ("0.3.0 -> 2.1.358, v1.2.3.4, Chrome 131.0.6778.86, Python 3.11+", "2026-12-31T15:22:16Z 09:17 CET",
+                     "https://github.com/you/your-skills/issues/12 you/your-skills#12 git" + "@github.com:you/your-skills.git",
+                     "7f42878 51303dd0c5b0ac1595868359c5b0ac1595868359", "127.0.0.1 ::1 0.0.0.0 [::]:80",
+                     "192.0.2.50 198.51.100.7 203.0.113.9 2001:db8::7 me@example.com", "https://example.com/home/page",
+                     "move-session@sadex11 actions/checkout@v4", "x.py:12:3 std::string test_a.py::test_b",
+                     "/home/linuxbrew/.linuxbrew/bin /Users/<name>", "KeyError: 'hostnames'"):
+            with self.subTest(text):
+                self.assertEqual(fb.redact(text), text)
+
+    def test_nothing_private_reaches_gh(self):
+        private = ("zephyr", LAN4, LAN6, EMAIL, TAILNET, "tester")
+        text = f"zephyr-7 {LAN4} {LAN6} {EMAIL} {TAILNET} /Users/tester/app"
+        with tempfile.TemporaryDirectory() as tmp:
+            state, log = Path(tmp) / "db.json", Path(tmp) / "log"
+            env = {"PATH": f"{TESTS / 'shims'}{os.pathsep}{os.environ['PATH']}", "SHIM_STATE": str(state),
+                   "SHIM_LOG": str(log), "AGENT_SKILLS_FEEDBACK_REPO": "o/r", "AGENT_SKILLS_FEEDBACK_STATE": tmp}
+
+            def run(*args):
+                with contextlib.redirect_stdout(io.StringIO()) as printed:
+                    self.assertEqual(fb.main(list(args)), 0)
+                return json.loads(printed.getvalue())
+
+            def record(signature, *more):
+                return run("record", "--skill", "move-session", "--signature", signature, "--summary", text,
+                           "--evidence", text, "--version", text, *more)
+
+            with mock.patch.dict(os.environ, env):
+                first = record(f"fails on {text}", "--kind", "script", "--suggestion", text)
+                again = record("fails on " + text.replace("zephyr-7", "ZEPHYR-7"), "--kind", "script")
+                record("choice", "--kind", "decision", "--resolution", text)
+                record(text, "--kind", "gap", "--skill", "zephyr-7")
+                run("later", "1", "--note", text)
+                run("now", "1", "--note", text)
+            sent = state.read_text() + log.read_text()
+            body = json.loads(state.read_text())["issues"][0]["body"]
+        for p in private:
+            self.assertNotIn(p, sent)
+        self.assertIn(f"on {fb.platform.system()}/{fb.platform.machine()}", body)
+        self.assertEqual((again["action"], again["issue"]), ("commented", first["issue"]))
+
+    def test_key(self):
+        """The key is public: it must not depend on masked text. Keys of signatures without any stay as they were."""
+        keys = []
+        for address in (LAN4, TAILNET4):
+            with mock.patch.dict(os.environ, AGENT_SKILLS_FEEDBACK_REPO="o/r"), \
+                    mock.patch.object(fb, "find_existing", return_value=None), \
+                    mock.patch.object(fb, "gh", return_value=(0, "u", "")), \
+                    contextlib.redirect_stdout(io.StringIO()) as printed:
+                fb.main(["record", "--skill", "s", "--kind", "gap", "--signature", f"no answer from {address}", "--summary", "x"])
+            keys.append(json.loads(printed.getvalue())["key"])
+        self.assertEqual(keys[0], keys[1])
+        self.assertEqual(keys[0], fb.key_of("s", "no answer from <ip>"))
 
 
 class Hook(unittest.TestCase):

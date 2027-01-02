@@ -37,9 +37,11 @@ When the end-of-turn check asks and nothing applies, end the turn with no furthe
 - The signature is the dedup key: the same signature for the same skill adds a comment to the existing issue (or
   reopens it if it was closed) instead of opening a new one. Keep it short and free of run-specific values (ids,
   times, paths of temp folders).
-- No secrets, tokens, passwords, personal data or production data in any field. The script masks common token shapes,
-  but write it clean in the first place.
-- If the skills repo is public, so is the issue: leave out host names, folder names and what the user was working on.
+- No secrets, tokens, passwords, personal data or production data in any field. Before sending, the script masks common
+  token shapes, this computer's name, tailnet names, IP, MAC and email addresses, and home folders (`~`). It records the
+  system (such as `Linux/aarch64`), not the computer. Write it clean in the first place.
+- If the skills repo is public, so is the issue. The script cannot know everything: leave out the names of the user's
+  other machines, project folder names and what the user was working on.
 - It prints JSON with `action` (created, commented, reopened), `issue` and `url`.
 
 ## 3. Always ask: fix now or later?
